@@ -4,7 +4,8 @@ import { Component, createRef } from 'preact';
 import { SITE } from '../site.mjs';
 
 const HOST = 'https://giscus.app', KEEP = 'giscus-session';
-const theme = () => (document.documentElement.dataset.dark === 'on' ? 'transparent_dark' : 'light');
+// 색은 public/talk-light.css와 talk-dark.css에서 가져옵니다. 내 컴퓨터에서 볼 때(http)는 giscus가 그 파일을 못 읽어서 기본 색을 씁니다.
+const theme = () => { const dark = document.documentElement.dataset.dark === 'on'; return location.protocol === 'https:' ? `${location.origin}/${SITE.repo}/talk-${dark ? 'dark' : 'light'}.css` : dark ? 'transparent_dark' : 'light'; };
 
 export class Comments extends Component {
   state = { src: '', height: 320 };
@@ -35,7 +36,7 @@ export class Comments extends Component {
       <section aria-labelledby="talk">
         <h2 id="talk" class="fat" style="margin: 0 0 14px; font-size: 28px; line-height: 1.3">댓글</h2>
         {!SITE.comments.repoId ? <div style="padding: 32px 28px; border-radius: 24px; background: var(--chip); font-size: 18px; line-height: 1.6">댓글은 블로그를 github.io에 올린 뒤에 켤 수 있습니다. 이 자리에 나옵니다.</div>
-          : src ? <iframe ref={this.frame} src={src} title="댓글" loading="lazy" allow="clipboard-write" style={`display: block; width: 100%; height: ${height}px; border: 0; color-scheme: normal`} /> : <div style={`height: ${height}px`} />}
+          : src ? <iframe ref={this.frame} src={src} title="댓글" loading="lazy" allow="clipboard-write" style={`display: block; width: 100%; height: ${height}px; border: 0; color-scheme: light dark`} /> : <div style={`height: ${height}px`} />}
       </section>
     );
   }

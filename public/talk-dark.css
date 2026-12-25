@@ -1,0 +1,9 @@
+@import url('https://giscus.app/themes/transparent_dark.css');
+/* 댓글 칸(어두운 화면)의 색입니다. src/styles/blog.css의 색을 바꾸면 여기도 같이 바꿉니다. */
+main{--color-accent-fg:#a9c8ff;--color-fg-default:#f7f8fc;--color-fg-muted:#c5dace;--color-fg-subtle:#c5dace;--color-canvas-default:#204238;--color-canvas-subtle:#204238;--color-canvas-inset:#17342b;--color-canvas-overlay:#204238;--color-border-default:#204238;--color-border-muted:#2b4f43;--color-neutral-muted:#2b4f43;--color-btn-text:#f7f8fc;--color-btn-bg:#2b4f43;--color-btn-border:#2b4f43;--color-btn-hover-bg:#2b4f43;--color-btn-hover-border:#c5dace;--color-btn-primary-text:#1d1d1f;--color-btn-primary-bg:#a3d3ae;--color-btn-primary-border:#a3d3ae;--color-btn-primary-hover-bg:#8fc79d;--color-btn-primary-hover-border:#8fc79d;--color-btn-primary-disabled-text:#1d1d1f;--color-btn-primary-disabled-bg:#a3d3ae99;--color-btn-primary-disabled-border:#a3d3ae00;--color-social-reaction-bg-hover:#2b4f43}
+.gsc-comment-box:not(.gsc-comment-box-is-reply){border-radius:20px;overflow:hidden}
+.gsc-comment>div{border-radius:20px}
+.gsc-comment-box-textarea{border-radius:14px 14px 0 0;border-bottom-color:var(--color-canvas-inset);padding:14px}
+.gsc-comment-box-textarea-extras{border-radius:0 0 14px 14px}
+.gsc-comment-box-textarea::placeholder{color:var(--color-fg-muted);opacity:1}
+.gsc-comment-box-buttons .btn{border-radius:999px !important;padding-inline:18px;font-weight:700}
