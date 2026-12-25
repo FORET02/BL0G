@@ -2,6 +2,7 @@
 import { Component, Fragment } from 'preact';
 import { SITE } from '../site.mjs';
 import { dress, dust } from '../lib/looks.js';
+import { glide, moving } from '../lib/glide.js';
 import { BASE, Logo, Moon, Pen, Foot, Icon, ICON } from './parts.jsx';
 
 const PER_ROW = 6, PHONE_MAX = 6, TAG_MAX = 6;
@@ -24,8 +25,8 @@ export class Home extends Component {
     // 주소만 보고도 같은 화면이 나오게 합니다. 뒤로 가기도 그대로 됩니다.
     // 위쪽 높이가 바뀔 때의 자리는 아래 stay가 맞춥니다. 브라우저가 따로 맞추면 두 번 움직입니다.
     document.documentElement.style.overflowAnchor = 'none';
-    addEventListener('scroll', this.calm, { passive: true });
-    const read = (e) => { const path = location.pathname.slice(BASE.length), ask = new URLSearchParams(location.search), cat = decodeURIComponent(path.match(/^category\/([^/]+)/)?.[1] ?? ''), page = Math.max(1, parseInt(path.match(/(?:^|\/)page\/(\d+)/)?.[1] ?? ask.get('page') ?? 1, 10) || 1); const left = this.state.cat; this.setState({ cat, page, tag: ask.get('tag') ?? '', hold: false }, () => {
+    addEventListener('scroll', this.calm, { passive: true }); addEventListener('resize', this.calm);
+    const read = (e) => { const path = location.pathname.slice(BASE.length), ask = new URLSearchParams(location.search), cat = decodeURIComponent(path.match(/^category\/([^/]+)/)?.[1] ?? ''), page = Math.max(1, parseInt(path.match(/(?:^|\/)page\/(\d+)/)?.[1] ?? ask.get('page') ?? 1, 10) || 1); const left = this.state.cat; this.setState({ cat, page, tag: ask.get('tag') ?? '', hold: this.state.hold && left === cat }, () => {
       // 뒤로 가서 첫 화면이 되면, 들어갔던 카테고리 칸에서 이어서 움직일 수 있게 합니다.
       if (e && left && !cat && document.activeElement === document.body) document.querySelector(`.band[data-id="${CSS.escape(left)}"]`)?.focus({ preventScroll: true });
     }); this.name(cat, page); };
@@ -33,18 +34,30 @@ export class Home extends Component {
     if (new URLSearchParams(location.search).has('find')) document.getElementById('q')?.focus();
   }
   name(cat, page) { const c = this.props.cats.find((x) => x.id === cat); document.title = c || page > 1 ? (c ? c.label : '전체 글') + (page > 1 ? ` ${page}쪽` : '') + ' | ' + SITE.name : SITE.name; }
-  // 고르면 언제나 같은 자리(키워드 줄부터)로 부드럽게 갑니다. 움직임은 "맨 위로"와 같은 설정(blog.css의 scroll-behavior)을 따릅니다.
-  land = () => { document.getElementById('posts').scrollIntoView(); if (!document.activeElement?.closest('.chips')) document.getElementById('list').focus({ preventScroll: true }); this.calm(); };
+  // 고르면 언제나 같은 자리(키워드 줄부터)로 부드럽게 갑니다.
+  land = () => { const box = document.getElementById('posts'); glide(() => box.scrollIntoView(), box); if (!document.activeElement?.closest('.chips')) document.getElementById('list').focus({ preventScroll: true }); this.calm(); };
+  // 글이 줄어 페이지가 짧아지면 화면이 갑자기 당겨집니다. 지금 보이는 데까지만 높이를 남기고, 올라가는 만큼 calm이 줄입니다.
+  keep(more = 0) { document.getElementById('top').style.minHeight = `calc(${scrollY + innerHeight + more}px / var(--z))`; }
   // 글 목록 위에 무엇이 생기거나 없어져도 보이는 화면은 그대로 있게 합니다.
   stay(next, then) {
     const top = () => document.getElementById('posts').getBoundingClientRect().top, was = top();
-    this.setState(next, () => { const moved = top() - was; if (Math.abs(moved) > 0.5) scrollBy({ top: moved, behavior: 'instant' }); then?.(); });
+    this.setState(next, () => { const moved = top() - was; if (Math.abs(moved) > 0.5) { if (document.getElementById('top').style.minHeight) this.keep(moved); scrollBy({ top: moved, behavior: 'instant' }); } then?.(); });
   }
   // 카테고리를 고르면 인사말은 없어집니다. 보이는 동안 없애면 화면이 튀므로, 움직임이 멈추고 화면 밖으로 나간 뒤에 없앱니다.
-  calm = () => { clearTimeout(this.rest); if (this.state.hold) this.rest = setTimeout(() => { const hi = document.getElementById('hello'); if (this.state.hold && hi && hi.getBoundingClientRect().bottom <= 0) this.stay({ hold: false }); }, 160); };
+  calm = () => {
+    const page = document.getElementById('top');
+    if (page.style.minHeight) { this.keep(); if (document.documentElement.scrollHeight > scrollY + innerHeight + 1) page.style.minHeight = ''; }
+    clearTimeout(this.rest); this.rest = setTimeout(() => {
+      if (moving) return;
+      const root = document.documentElement, high = page.style.minHeight, y = scrollY, hi = document.getElementById('hello');
+      // 올라가다 멈춰서 글 아래 빈 곳이 보이면, 글이 있는 데까지 마저 올라갑니다.
+      if (high) { page.style.minHeight = ''; const end = root.scrollHeight - root.clientHeight; if (end < y - 1) { page.style.minHeight = high; scrollTo({ top: y, behavior: 'instant' }); return glide(() => scrollTo({ top: end }), page); } }
+      if (this.state.hold && hi && hi.getBoundingClientRect().bottom <= 0) this.stay({ hold: false });
+    }, 160);
+  };
   go(cat, tag, land) {
     const url = at(cat, tag); if (url !== location.pathname + location.search) history.pushState(null, '', url);
-    this.stay({ cat, tag, page: 1, found: 1, hold: Boolean(cat) && (!this.state.cat || this.state.hold) }, land && this.land); this.name(cat, 1);
+    if (land) this.keep(); this.stay({ cat, tag, page: 1, found: 1, hold: Boolean(cat) && (!this.state.cat || this.state.hold) }, land && this.land); this.name(cat, 1);
   }
   // 휴대폰에서는 키워드가 한 줄로 밀립니다. 카테고리를 바꾸면 처음부터 보이고, 고른 키워드가 가려져 있으면 보이게 밉니다.
   componentDidUpdate(_, was) {
@@ -57,6 +70,7 @@ export class Home extends Component {
   peek = (e) => { if (e.target.matches(':focus-visible')) e.target.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' }); };
   // 검색 결과의 쪽은 주소에 남기지 않습니다.
   turn(page) {
+    this.keep();
     if (this.state.q.trim()) return this.setState({ found: page }, this.land);
     history.pushState(null, '', at(this.state.cat, this.state.tag, page)); this.setState({ page }, this.land); this.name(this.state.cat, page);
   }
