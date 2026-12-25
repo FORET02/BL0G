@@ -19,10 +19,13 @@ const plainClick = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || 
 const at = (cat, tag, page = 1) => BASE + (cat ? `category/${encodeURIComponent(cat)}/` : '') + (tag ? '?tag=' + encodeURIComponent(tag) + (page > 1 ? '&page=' + page : '') : page > 1 ? `page/${page}/` : '');
 
 export class Home extends Component {
-  state = { hi: false, cat: this.props.start ?? '', tag: '', q: '', page: this.props.page ?? 1, found: 1, shelf: false, tags: false, text: null };
+  state = { hi: false, cat: this.props.start ?? '', tag: '', q: '', page: this.props.page ?? 1, found: 1, shelf: false, tags: false, text: null, hold: false };
   componentDidMount() {
     // 주소만 보고도 같은 화면이 나오게 합니다. 뒤로 가기도 그대로 됩니다.
-    const read = (e) => { const path = location.pathname.slice(BASE.length), ask = new URLSearchParams(location.search), cat = decodeURIComponent(path.match(/^category\/([^/]+)/)?.[1] ?? ''), page = Math.max(1, parseInt(path.match(/(?:^|\/)page\/(\d+)/)?.[1] ?? ask.get('page') ?? 1, 10) || 1); const left = this.state.cat; this.setState({ cat, page, tag: ask.get('tag') ?? '' }, () => {
+    // 위쪽 높이가 바뀔 때의 자리는 아래 stay가 맞춥니다. 브라우저가 따로 맞추면 두 번 움직입니다.
+    document.documentElement.style.overflowAnchor = 'none';
+    addEventListener('scroll', this.calm, { passive: true });
+    const read = (e) => { const path = location.pathname.slice(BASE.length), ask = new URLSearchParams(location.search), cat = decodeURIComponent(path.match(/^category\/([^/]+)/)?.[1] ?? ''), page = Math.max(1, parseInt(path.match(/(?:^|\/)page\/(\d+)/)?.[1] ?? ask.get('page') ?? 1, 10) || 1); const left = this.state.cat; this.setState({ cat, page, tag: ask.get('tag') ?? '', hold: false }, () => {
       // 뒤로 가서 첫 화면이 되면, 들어갔던 카테고리 칸에서 이어서 움직일 수 있게 합니다.
       if (e && left && !cat && document.activeElement === document.body) document.querySelector(`.band[data-id="${CSS.escape(left)}"]`)?.focus({ preventScroll: true });
     }); this.name(cat, page); };
@@ -30,11 +33,18 @@ export class Home extends Component {
     if (new URLSearchParams(location.search).has('find')) document.getElementById('q')?.focus();
   }
   name(cat, page) { const c = this.props.cats.find((x) => x.id === cat); document.title = c || page > 1 ? (c ? c.label : '전체 글') + (page > 1 ? ` ${page}쪽` : '') + ' | ' + SITE.name : SITE.name; }
-  // 고르면 언제나 같은 자리(키워드 줄부터)로 갑니다. 큰 카테고리 칸이 아니라 글이 바로 보입니다.
-  land = () => { document.getElementById('posts').scrollIntoView({ behavior: 'instant' }); if (!document.activeElement?.closest('.chips')) document.getElementById('list').focus({ preventScroll: true }); };
+  // 고르면 언제나 같은 자리(키워드 줄부터)로 부드럽게 갑니다. 움직임은 "맨 위로"와 같은 설정(blog.css의 scroll-behavior)을 따릅니다.
+  land = () => { document.getElementById('posts').scrollIntoView(); if (!document.activeElement?.closest('.chips')) document.getElementById('list').focus({ preventScroll: true }); this.calm(); };
+  // 글 목록 위에 무엇이 생기거나 없어져도 보이는 화면은 그대로 있게 합니다.
+  stay(next, then) {
+    const top = () => document.getElementById('posts').getBoundingClientRect().top, was = top();
+    this.setState(next, () => { const moved = top() - was; if (Math.abs(moved) > 0.5) scrollBy({ top: moved, behavior: 'instant' }); then?.(); });
+  }
+  // 카테고리를 고르면 인사말은 없어집니다. 보이는 동안 없애면 화면이 튀므로, 움직임이 멈추고 화면 밖으로 나간 뒤에 없앱니다.
+  calm = () => { clearTimeout(this.rest); if (this.state.hold) this.rest = setTimeout(() => { const hi = document.getElementById('hello'); if (this.state.hold && hi && hi.getBoundingClientRect().bottom <= 0) this.stay({ hold: false }); }, 160); };
   go(cat, tag, land) {
     const url = at(cat, tag); if (url !== location.pathname + location.search) history.pushState(null, '', url);
-    this.setState({ cat, tag, page: 1, found: 1 }, land && this.land); this.name(cat, 1);
+    this.stay({ cat, tag, page: 1, found: 1, hold: Boolean(cat) && (!this.state.cat || this.state.hold) }, land && this.land); this.name(cat, 1);
   }
   // 휴대폰에서는 키워드가 한 줄로 밀립니다. 카테고리를 바꾸면 처음부터 보이고, 고른 키워드가 가려져 있으면 보이게 밉니다.
   componentDidUpdate(_, was) {
@@ -97,7 +107,7 @@ export class Home extends Component {
     return {
       q, hasQ: q.length > 0, warm: this.warm, onSearch: (e) => { this.warm(); this.setState({ q: e.target.value, found: 1 }); }, clearQ: () => { this.setState({ q: '' }); document.getElementById('q').focus(); },
       reset: () => { this.setState({ q: '' }); this.go('', '', true); }, me: dust('me'), noneImg: dust('none'),
-      intro: !cat, hello: SITE.hello, about: SITE.about, hasHi: SITE.more.length > 0, hiMore: this.state.hi, hiOpen: this.state.hi ? 'true' : 'false', hiLabel: this.state.hi ? '소개 접기' : '소개 더 보기', toggleHi: () => this.setState((s) => ({ hi: !s.hi })), hi: SITE.more.map((h) => ({ ...h, plain: !h.href })),
+      home: !cat, intro: !cat || this.state.hold, hello: SITE.hello, about: SITE.about, hasHi: SITE.more.length > 0, hiMore: this.state.hi, hiOpen: this.state.hi ? 'true' : 'false', hiLabel: this.state.hi ? '소개 접기' : '소개 더 보기', toggleHi: () => this.setState((s) => ({ hi: !s.hi })), hi: SITE.more.map((h) => ({ ...h, plain: !h.href })),
       rows, hasMore: n > PHONE_MAX, shelfOpen: shelfOpen ? 'on' : 'off', shelfExpanded: shelfOpen ? 'true' : 'false', moreLabel: shelfOpen ? '카테고리 접기' : '카테고리 ' + n + '개 모두 보기', toggleShelf: () => this.setState({ shelf: !shelfOpen }, () => shelfOpen && document.querySelector('.shelfbox').scrollIntoView({ behavior: 'instant', block: 'nearest' })),
       hasTags: allTags.length > 0, hasMoreTags: allTags.length > TAG_MAX, tagsExpanded: this.state.tags ? 'true' : 'false', tagsLabel: this.state.tags ? '접기' : '키워드 ' + (allTags.length - shown.length) + '개 더 보기', toggleTags: () => this.setState((s) => ({ tags: !s.tags })),
       tags: shown.map(([name, count]) => ({ name, count, pick: () => { if (none && word) this.setState({ q: '' }); this.go(none && word ? '' : cat, tag === name ? '' : name, true); }, pressed: tag === name ? 'true' : 'false', bg: tag === name ? 'var(--ink)' : 'var(--chip)', ink: tag === name ? 'var(--bg)' : 'var(--ink)' })),
@@ -108,7 +118,7 @@ export class Home extends Component {
     };
   }
   render() {
-    const v = this.look(), Title = v.intro ? 'h2' : 'h1', Name = v.intro ? 'h3' : 'h2';
+    const v = this.look(), Title = v.home ? 'h2' : 'h1', Name = v.home ? 'h3' : 'h2';
     return (<>
       <div id="top" class="log">
         <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; padding: 16px var(--edge)"><Logo /><Pen />
@@ -124,7 +134,7 @@ export class Home extends Component {
           </div>
         </header>
         {v.intro && (<>
-          <section aria-labelledby="hi" style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px clamp(12px, 4vw, 64px); padding: 0 var(--edge)">
+          <section id="hello" aria-labelledby="hi" style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px clamp(12px, 4vw, 64px); padding: 0 var(--edge)">
             <div style="flex: 1 1 0; min-width: 0; align-self: center; padding: clamp(18px, 3vw, 40px) 0 clamp(24px, 3.4vw, 48px)">
               <h1 id="hi" style="margin: 0; font-size: clamp(28px, 4vw, 56px); font-weight: 800; line-height: 1.3; letter-spacing: -0.025em; text-wrap: balance">{v.hello}</h1>
               <p style="margin: clamp(6px, 1vw, 12px) 0 0; font-size: clamp(18px, 1.7vw, 23px); line-height: 1.6">{v.about}</p>
