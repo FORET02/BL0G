@@ -29,7 +29,7 @@ export class Post extends Component {
         </header>
         <div style={`background: ${cat.ground}; color: #1d1d1f; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0 40px; padding: 0 var(--edge); overflow: hidden`}>
           <div style="flex: 1 1 330px; min-width: 0; align-self: center; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: clamp(36px, 5vw, 72px) 0">
-            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 19px; font-weight: 700; line-height: 1.5"><a href={cat.lost ? `${BASE}#posts` : `${BASE}category/${encodeURIComponent(cat.id)}/`} style="padding: 8px 16px; border-radius: 10px; background: var(--solid); color: #ffffff">{cat.label}</a><span>{date}</span></div>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 19px; font-weight: 700; line-height: 1.5"><a href={cat.lost ? `${BASE}#posts` : `${BASE}category/${encodeURIComponent(cat.id)}/#posts`} style="padding: 8px 16px; border-radius: 10px; background: var(--solid); color: #ffffff">{cat.label}</a><span>{date}</span></div>
             <h1 style="margin: 0; font-size: clamp(32px, 4.4vw, 62px); font-weight: 800; line-height: 1.25; letter-spacing: -0.025em; text-wrap: balance">{title}</h1>
             {tags.length > 0 && <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 17px; font-weight: 700; line-height: 44px">{tags.map((t) => <a key={t} href={`${BASE}?tag=${encodeURIComponent(t)}#posts`} style="padding: 0 18px; border-radius: 22px; background: #ffffff">{t}</a>)}</div>}
           </div>

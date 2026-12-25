@@ -8,7 +8,7 @@ button,select{font-family:inherit;cursor:pointer}
 .fat{font-family:var(--fat);font-weight:400}
 .mono{font-family:var(--mono)}
 .edge{--edge:max(clamp(20px, 4vw, 56px), calc((100% - max(1328px, 80%)) / 2))}
-.log,.wr{--z:1;--full:100vh;--full:100svh;min-height:calc(100vh / var(--z));min-height:calc(100dvh / var(--z));background:var(--bg);--edge:max(clamp(20px, 4vw, 56px), calc((100% - max(1328px, 80%)) / 2))}
+.log,.wr{--z:1;--full:100vh;min-height:calc(100vh / var(--z));min-height:calc(100dvh / var(--z));background:var(--bg);--edge:max(clamp(20px, 4vw, 56px), calc((100% - max(1328px, 80%)) / 2))}
 .log a:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
 .log a.bare,.log a.bare:hover{text-decoration:none}
 button:focus-visible,a:focus-visible,summary:focus-visible,pre:focus-visible,.scroll:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
@@ -42,32 +42,61 @@ header>.pen{margin-left:auto}
 .finder{display:flex;align-items:center;gap:12px;flex:1 1 300px;min-width:0;max-width:480px}
 @media (max-width:620px){.finder{max-width:none}}
 @media (max-width:359px){.logo{gap:6px;font-size:21px}.logo img{width:38px}}
-@media (min-width:1800px){.log,.wr{--z:1.12;zoom:1.12;--full:calc(100vh / 1.12);--full:calc(100svh / 1.12)}}
-@media (min-width:2400px){.log,.wr{--z:1.35;zoom:1.35;--full:calc(100vh / 1.35);--full:calc(100svh / 1.35)}}
-@media (min-width:3200px){.log,.wr{--z:1.8;zoom:1.8;--full:calc(100vh / 1.8);--full:calc(100svh / 1.8)}}
-@media (min-width:4200px){.log,.wr{--z:2.4;zoom:2.4;--full:calc(100vh / 2.4);--full:calc(100svh / 2.4)}}
+@supports (height:1svh){.log,.wr{--full:100svh}}
+@media (min-width:1800px){.log,.wr{--z:1.12;zoom:1.12;--full:calc(100vh / 1.12)}}
+@media (min-width:2400px){.log,.wr{--z:1.35;zoom:1.35;--full:calc(100vh / 1.35)}}
+@media (min-width:3200px){.log,.wr{--z:1.8;zoom:1.8;--full:calc(100vh / 1.8)}}
+@media (min-width:4200px){.log,.wr{--z:2.4;zoom:2.4;--full:calc(100vh / 2.4)}}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 
 /* 첫 페이지: 카테고리 줄은 본문과 같은 폭으로 맞춥니다 */
+/* 카테고리, 키워드, 쪽을 고르면 .list 위쪽(키워드 줄)이 화면 맨 위에 옵니다. 글이 적어도 거기까지 올라가게 높이를 채웁니다. */
+.list{--gap:clamp(32px, 4vw, 56px);box-sizing:border-box;min-height:calc(var(--full) - 250px);padding:var(--gap) var(--edge) 72px;scroll-margin-top:calc(20px - var(--gap))}
+.listhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin:clamp(24px, 2.6vw, 36px) 0 24px}
+.listhead:first-child{margin-top:0}
+.listname{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+#list{font-size:clamp(34px, 3.6vw, 48px)}
+.all{height:48px;padding:0 22px;border:0;border-radius:24px;background:var(--ink);color:var(--bg);font-size:17px;font-weight:700}
+@media (max-width:480px){.listhead{column-gap:12px}.listname{column-gap:10px}#list{font-size:clamp(27px, 8.6vw, 34px)}.all{padding:0 16px}.all span{display:none}}
 .words{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 28px}
 .chips{flex:1 1 300px;display:flex;flex-wrap:wrap;gap:10px}
+.words h2,.chips button{flex:none;white-space:nowrap}
+@media (max-width:899px){.words{flex-wrap:nowrap;gap:14px}}
+/* 손으로 미는 화면에서만 키워드를 한 줄로 두고, 오른쪽을 흐리게 해서 더 있다는 것을 보여 줍니다. 마우스를 쓰면 줄을 바꿔 다 보여 줍니다. */
+@media (max-width:480px),(max-width:899px) and (pointer:coarse){.chips[data-open="off"]{flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:12px 52px;margin:-8px calc(-1 * var(--edge)) -8px 0;padding:8px 56px 8px 7px;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 48px),transparent)}.chips::-webkit-scrollbar{display:none}}
 /* 글 목록: 모두 같은 크기로, 많아도 한 줄에 두 개까지 놓습니다 */
 .pic{display:block;box-sizing:border-box;overflow:hidden}
 .say{min-width:0;display:flex;flex-direction:column;align-items:flex-start}
-.rest{display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:52px 56px}
+/* 사진 크기는 화면 높이에 맞춥니다. 창이 크든 작든 되도록 두 줄(글 네 개)이 한 화면에 들어옵니다. */
+.rest{display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:36px clamp(32px, 4vw, 56px)}
 .rest article{display:flex;align-items:center;gap:clamp(16px, 2vw, 28px)}
-.rest .pic{flex:0 0 42%;aspect-ratio:1 / 1;border-radius:26px}
-.rest .say{flex:1 1 0;gap:10px}
-@media (max-width:1239px){.rest{grid-template-columns:minmax(0, 1fr);gap:44px}.rest .pic{flex-basis:clamp(128px, 32vw, 280px)}}
-@media (max-width:760px){.rest article{align-items:flex-start}.rest .pic{border-radius:22px}}
+.rest .pic{flex:0 0 clamp(150px, calc((var(--full) - 320px) / 2), 42%);aspect-ratio:1 / 1;border-radius:26px}
+.rest .say{flex:1 1 0;gap:8px}
+.rest .t{margin:0;font-size:clamp(22px, 2.2vw, 27px);font-weight:800;line-height:1.38;letter-spacing:-0.015em}
+.rest .d{margin:0;font-size:18px;line-height:1.6;color:var(--sub)}
+/* 글마다 높이가 비슷하게 제목은 두 줄, 소개는 세 줄(낮은 창과 휴대폰은 두 줄), 키워드는 한 줄까지 보입니다. 검색할 때는 찾은 말이 가려지지 않게 다 보여 줍니다. */
+.rest[data-short] .t,.rest[data-short] .d{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.rest[data-short] .d{-webkit-line-clamp:3;line-clamp:3}
+/* 두 줄로 자르느라 가려지는 밑줄과 초점 테두리를 다시 보이게 합니다 */
+@supports (overflow-clip-margin:4px){.rest[data-short] .t{overflow:clip;overflow-clip-margin:4px}}
+.rest .t a:focus-visible{outline:none}.rest .t:has(a:focus-visible){outline:4px solid var(--ink);outline-offset:3px}
+.rest:not([data-short]) article{align-items:flex-start}
+.rest .k{display:flex;flex-wrap:wrap;gap:8px}
+.rest[data-short] .k{max-height:44px;overflow:hidden}
+.rest[data-short] .k:has(:focus-visible){max-height:none}
+.rest .k button:focus-visible{outline-offset:-4px}
+@media (max-height:700px),(max-width:620px){.rest[data-short] .d{-webkit-line-clamp:2;line-clamp:2}}
+@media (max-width:899px){.rest{grid-template-columns:minmax(0, 1fr);gap:32px}.rest .pic{flex-basis:clamp(120px, calc((var(--full) - 260px) / 3), min(32vw, 280px))}}
+@media (max-width:620px){.rest{gap:26px}.rest article{align-items:flex-start;gap:14px}.rest .pic{flex-basis:112px;border-radius:22px}.rest .say{gap:6px}}
 #list:focus{outline:none}
+@media (min-width:900px) and (max-height:700px){.listhead{margin:16px 0}.rest{row-gap:24px}.turn{margin-top:20px!important}}
 /* 쪽 숫자 */
-.turn{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:64px}
+.turn{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:36px}
 .turn a{box-sizing:border-box;min-width:50px;height:50px;padding:0 12px;border-radius:25px;display:grid;place-items:center;background:var(--chip);color:var(--ink);font-size:20px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .turn a:has(svg){padding:0}
 .log .turn a:hover{text-decoration:none;background:var(--sub);color:var(--bg)}
 .log .turn a[aria-current]{background:var(--ink);color:var(--bg)}
-@media (max-width:620px){.turn{gap:6px;margin-top:52px}.turn a{min-width:44px;height:44px;padding:0 8px;border-radius:22px;font-size:18px}.turn a[data-far]{display:none}}
+@media (max-width:620px){.turn{gap:6px;margin-top:32px}.turn a{min-width:44px;height:44px;padding:0 8px;border-radius:22px;font-size:18px}.turn a[data-far]{display:none}}
 @media (max-width:359px){.turn a:has(svg){display:none}}
 .shelfbox{margin:0 var(--edge)}
 .shelfin{border-radius:28px;overflow:hidden}

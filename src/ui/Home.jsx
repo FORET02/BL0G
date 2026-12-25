@@ -4,7 +4,7 @@ import { SITE } from '../site.mjs';
 import { dress, dust } from '../lib/looks.js';
 import { BASE, Logo, Moon, Pen, Foot, Icon, ICON } from './parts.jsx';
 
-const PER_ROW = 6, PHONE_MAX = 6, TAG_MAX = 12;
+const PER_ROW = 6, PHONE_MAX = 6, TAG_MAX = 6;
 // 한 줄에 최대 6칸. 줄이 늘면 칸 높이를 낮춰 전체 높이를 비슷하게 유지합니다.
 const shelfLook = (rows, n) => rows === 1
   ? { height: 'clamp(300px, 30vw, 460px)', size: n > 5 ? 'clamp(20px, 2vw, 32px)' : 'clamp(20px, 2.3vw, 36px)', pad: 'clamp(16px, 2vw, 28px)', dust: n > 5 ? '55%' : '66%', side: 'center', left: '50%', right: 'auto' }
@@ -22,21 +22,33 @@ export class Home extends Component {
   state = { hi: false, cat: this.props.start ?? '', tag: '', q: '', page: this.props.page ?? 1, found: 1, shelf: false, tags: false, text: null };
   componentDidMount() {
     // 주소만 보고도 같은 화면이 나오게 합니다. 뒤로 가기도 그대로 됩니다.
-    const read = () => { const path = location.pathname.slice(BASE.length), ask = new URLSearchParams(location.search), cat = decodeURIComponent(path.match(/^category\/([^/]+)/)?.[1] ?? ''), page = Math.max(1, parseInt(path.match(/(?:^|\/)page\/(\d+)/)?.[1] ?? ask.get('page') ?? 1, 10) || 1); this.setState({ cat, page, tag: ask.get('tag') ?? '' }); this.name(cat, page); };
+    const read = (e) => { const path = location.pathname.slice(BASE.length), ask = new URLSearchParams(location.search), cat = decodeURIComponent(path.match(/^category\/([^/]+)/)?.[1] ?? ''), page = Math.max(1, parseInt(path.match(/(?:^|\/)page\/(\d+)/)?.[1] ?? ask.get('page') ?? 1, 10) || 1); const left = this.state.cat; this.setState({ cat, page, tag: ask.get('tag') ?? '' }, () => {
+      // 뒤로 가서 첫 화면이 되면, 들어갔던 카테고리 칸에서 이어서 움직일 수 있게 합니다.
+      if (e && left && !cat && document.activeElement === document.body) document.querySelector(`.band[data-id="${CSS.escape(left)}"]`)?.focus({ preventScroll: true });
+    }); this.name(cat, page); };
     read(); addEventListener('popstate', read);
     if (new URLSearchParams(location.search).has('find')) document.getElementById('q')?.focus();
   }
   name(cat, page) { const c = this.props.cats.find((x) => x.id === cat); document.title = c || page > 1 ? (c ? c.label : '전체 글') + (page > 1 ? ` ${page}쪽` : '') + ' | ' + SITE.name : SITE.name; }
-  go(cat, tag, top) {
+  // 고르면 언제나 같은 자리(키워드 줄부터)로 갑니다. 큰 카테고리 칸이 아니라 글이 바로 보입니다.
+  land = () => { document.getElementById('posts').scrollIntoView({ behavior: 'instant' }); if (!document.activeElement?.closest('.chips')) document.getElementById('list').focus({ preventScroll: true }); };
+  go(cat, tag, land) {
     const url = at(cat, tag); if (url !== location.pathname + location.search) history.pushState(null, '', url);
-    this.setState({ cat, tag, page: 1, found: 1 }); this.name(cat, 1);
-    if (top) scrollTo({ top: 0, behavior: 'instant' });
+    this.setState({ cat, tag, page: 1, found: 1 }, land && this.land); this.name(cat, 1);
   }
-  // 숫자를 누르면 글 목록의 처음으로 올라갑니다. 검색 결과의 쪽은 주소에 남기지 않습니다.
+  // 휴대폰에서는 키워드가 한 줄로 밀립니다. 카테고리를 바꾸면 처음부터 보이고, 고른 키워드가 가려져 있으면 보이게 밉니다.
+  componentDidUpdate(_, was) {
+    const { cat, tag } = this.state; if (was.cat === cat && was.tag === tag) return;
+    const box = document.querySelector('.chips'); if (!box) return; if (was.cat !== cat) box.scrollLeft = 0;
+    const on = box.querySelector('[aria-pressed="true"]'); if (!on) return; const a = on.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (a.left < b.left || a.right > b.right - 40) box.scrollLeft += a.left - b.left - 12;
+  }
+  // 키보드로 옮겨 갈 때만 가려진 키워드를 끌어옵니다. 마우스로 누를 때 움직이면 다른 것이 눌립니다.
+  peek = (e) => { if (e.target.matches(':focus-visible')) e.target.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' }); };
+  // 검색 결과의 쪽은 주소에 남기지 않습니다.
   turn(page) {
-    if (this.state.q.trim()) this.setState({ found: page });
-    else { history.pushState(null, '', at(this.state.cat, this.state.tag, page)); this.setState({ page }); this.name(this.state.cat, page); }
-    requestAnimationFrame(() => { document.getElementById('posts').scrollIntoView({ behavior: 'instant' }); document.getElementById('list').focus({ preventScroll: true }); });
+    if (this.state.q.trim()) return this.setState({ found: page }, this.land);
+    history.pushState(null, '', at(this.state.cat, this.state.tag, page)); this.setState({ page }, this.land); this.name(this.state.cat, page);
   }
   // 본문에서도 찾을 수 있게, 검색 칸을 누를 때 본문 글자를 받아 둡니다.
   warm = () => { if (this.asked) return; this.asked = true; fetch(BASE + 'search.json').then((r) => r.json()).then((text) => this.setState({ text })).catch(() => { this.asked = false; }); };
@@ -57,7 +69,7 @@ export class Home extends Component {
     // 휴대폰에서는 여섯 칸만 먼저 보입니다. 들어간 카테고리가 뒤에 있으면 여섯 번째 자리에 보여 줍니다.
     const mine = all.findIndex((c) => c.id === cat), first = mine >= PHONE_MAX ? PHONE_MAX - 1 : PHONE_MAX, long = (t) => t.split(/\s+/).some((w) => [...w].reduce((a, x) => a + (/[가-힣]/.test(x) ? 1 : 0.6), 0) > 5.2);
     const cats = all.map(dress).map((c, i) => ({
-      ...c, count: posts.filter((p) => p.cat === c.id).length, long: long(c.label) || undefined, extra: i >= first && i !== mine ? 'on' : 'off', href: at(cat === c.id ? '' : c.id),
+      ...c, count: posts.filter((p) => p.cat === c.id).length, long: long(c.label) || undefined, extra: i >= first && i !== mine ? 'on' : 'off', href: at(cat === c.id ? '' : c.id) + '#posts',
       now: cat === c.id ? 'page' : undefined, grow: cat === c.id ? 1.5 : 1, mood: !cat ? 'idle' : cat === c.id ? 'on' : 'off',
       pick: (e) => { if (!plainClick(e)) return; e.preventDefault(); this.go(cat === c.id ? '' : c.id, '', true); }
     }));
@@ -79,7 +91,7 @@ export class Home extends Component {
     const view = found.slice((page - 1) * SITE.perPage, page * SITE.perPage).map((p) => {
       const c = byId(p.cat); let desc = p.desc;
       if (word && !near(p)) { const t = text[p.slug], i = deep(p), a = Math.max(0, i - 40); desc = (a ? '…' : '') + t.slice(a, i + word.length + 60) + (i + word.length + 60 < t.length ? '…' : ''); }
-      return { ...p, ground: c.ground, catLabel: c.label, img: p.cover || c.img, imgStyle: p.cover || c.fill ? COVER : STAND, href: BASE + 'posts/' + encodeURIComponent(p.slug) + '/', titleParts: this.split(p.title, word), descParts: this.split(desc, word), tagList: p.tags.map((name) => ({ name, pick: () => { this.go(this.state.cat, name); requestAnimationFrame(() => document.getElementById('posts').scrollIntoView({ behavior: 'instant' })); } })) };
+      return { ...p, ground: c.ground, catLabel: c.label, img: p.cover || c.img, imgStyle: p.cover || c.fill ? COVER : STAND, href: BASE + 'posts/' + encodeURIComponent(p.slug) + '/', titleParts: this.split(p.title, word), descParts: this.split(desc, word), tagList: [...p.tags].sort((a, b) => (b === tag) - (a === tag)).map((name) => ({ name, pick: () => this.go(this.state.cat, name, true) })) };
     });
     const names = [cat && byId(cat).label, tag].filter(Boolean).join(', '), empty = !word && !tag;
     return {
@@ -88,9 +100,9 @@ export class Home extends Component {
       intro: !cat, hello: SITE.hello, about: SITE.about, hasHi: SITE.more.length > 0, hiMore: this.state.hi, hiOpen: this.state.hi ? 'true' : 'false', hiLabel: this.state.hi ? '소개 접기' : '소개 더 보기', toggleHi: () => this.setState((s) => ({ hi: !s.hi })), hi: SITE.more.map((h) => ({ ...h, plain: !h.href })),
       rows, hasMore: n > PHONE_MAX, shelfOpen: shelfOpen ? 'on' : 'off', shelfExpanded: shelfOpen ? 'true' : 'false', moreLabel: shelfOpen ? '카테고리 접기' : '카테고리 ' + n + '개 모두 보기', toggleShelf: () => this.setState({ shelf: !shelfOpen }, () => shelfOpen && document.querySelector('.shelfbox').scrollIntoView({ behavior: 'instant', block: 'nearest' })),
       hasTags: allTags.length > 0, hasMoreTags: allTags.length > TAG_MAX, tagsExpanded: this.state.tags ? 'true' : 'false', tagsLabel: this.state.tags ? '접기' : '키워드 ' + (allTags.length - shown.length) + '개 더 보기', toggleTags: () => this.setState((s) => ({ tags: !s.tags })),
-      tags: shown.map(([name, count]) => ({ name, count, pick: () => { if (none && word) this.setState({ q: '' }); this.go(none && word ? '' : cat, tag === name ? '' : name); }, pressed: tag === name ? 'true' : 'false', bg: tag === name ? 'var(--ink)' : 'var(--chip)', ink: tag === name ? 'var(--bg)' : 'var(--ink)' })),
+      tags: shown.map(([name, count]) => ({ name, count, pick: () => { if (none && word) this.setState({ q: '' }); this.go(none && word ? '' : cat, tag === name ? '' : name, true); }, pressed: tag === name ? 'true' : 'false', bg: tag === name ? 'var(--ink)' : 'var(--chip)', ink: tag === name ? 'var(--bg)' : 'var(--ink)' })),
       heading: word ? '‘' + q.trim() + '’ 검색 결과' + (names ? ' (' + names + ')' : '') : names || '전체 글', total: found.length, filtered: Boolean(cat || tag || word),
-      empty: found.length === 0, noneTitle: empty ? '아직 글이 없습니다.' : '찾는 글이 없습니다.', noneText: empty ? '글을 올리면 여기에 나타납니다.' : '다른 단어로 검색하거나 위의 키워드를 눌러 보세요.', view, pages, prev: page > 1 && link(page - 1), next: page < pages && link(page + 1),
+      empty: found.length === 0, noneTitle: empty ? '아직 글이 없습니다.' : '찾는 글이 없습니다.', noneText: empty ? '글을 올리면 여기에 나타납니다.' : '다른 단어로 검색하거나 위의 키워드를 눌러 보세요.', view, short: word ? undefined : 'on', pages, prev: page > 1 && link(page - 1), next: page < pages && link(page + 1),
       // 넓은 화면에는 숫자 9개, 휴대폰에는 5개까지 보입니다.
       numbers: Array.from({ length: Math.min(9, pages) }, (_, i) => first1 + i).map((n) => ({ ...link(n), now: n === page ? 'page' : undefined, far: n < near1 || n > near1 + 4 ? 'on' : undefined }))
     };
@@ -145,7 +157,7 @@ export class Home extends Component {
               {v.rows.map((r, i) => <Fragment key={i}>
                 <div class="row" style={`display: flex; height: ${r.height}`}>
                   {r.cats.map((c, i) => <Fragment key={i}>
-                    <a class="band" href={c.href} data-extra={c.extra} onClick={c.pick} aria-current={c.now} style={`position: relative; box-sizing: border-box; flex: ${c.flex ?? c.grow + ' 1 0px'}; min-width: 0; padding: ${r.pad}; background: ${c.ground}; color: #1d1d1f; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; text-align: left`}><span class="name" data-long={c.long} style={`position: relative; z-index: 1; font-family: var(--fat); font-size: ${r.size}; line-height: 1.25`}>{c.label}</span><span style="position: relative; z-index: 1; font-size: 17px; font-weight: 700; line-height: 1.5">글 {c.count}개</span>
+                    <a class="band" data-id={c.id} href={c.href} data-extra={c.extra} onClick={c.pick} aria-current={c.now} style={`position: relative; box-sizing: border-box; flex: ${c.flex ?? c.grow + ' 1 0px'}; min-width: 0; padding: ${r.pad}; background: ${c.ground}; color: #1d1d1f; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; text-align: left`}><span class="name" data-long={c.long} style={`position: relative; z-index: 1; font-family: var(--fat); font-size: ${r.size}; line-height: 1.25`}>{c.label}</span><span style="position: relative; z-index: 1; font-size: 17px; font-weight: 700; line-height: 1.5">글 {c.count}개</span>
                       {c.img && c.fill && <img class="fill" src={c.img} alt="" />}{c.img && !c.fill && <img class="dust" data-s={c.mood} data-side={r.side} src={c.img} alt="" style={`position: absolute; left: ${r.left}; right: ${r.right}; bottom: 0; height: ${r.dust}; width: auto; max-width: none; display: block`} />}</a>
                   </Fragment>)}
                 </div>
@@ -156,11 +168,11 @@ export class Home extends Component {
             </>)}
           </div>
         </nav>
-        <main style="padding: clamp(32px, 4vw, 56px) var(--edge) 88px">
+        <main id="posts" class="list">
           {v.hasTags && (<>
             <section aria-labelledby="kw" class="words">
               <h2 id="kw" style="margin: 0; font-family: var(--fat); font-weight: 400; font-size: 26px; line-height: 44px">키워드</h2>
-              <div class="chips">
+              <div class="chips" onFocusIn={this.peek} data-open={v.tagsExpanded === 'true' ? 'on' : 'off'}>
                 {v.tags.map((t, i) => <Fragment key={i}>
                   <button type="button" onClick={t.pick} aria-pressed={t.pressed} style={`display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: ${t.bg}; color: ${t.ink}; font-size: 17px; font-weight: 700`}>{t.name}<span style="font-weight: 500">{t.count}</span></button>
                 </Fragment>)}
@@ -170,15 +182,15 @@ export class Home extends Component {
               </div>
             </section>
           </>)}
-          <div id="posts" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: clamp(40px, 5vw, 64px) 0 28px">
-            <div aria-live="polite" style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px">
-              <Title id="list" tabindex="-1" style="margin: 0; font-family: var(--fat); font-weight: 400; font-size: clamp(34px, 3.6vw, 48px); line-height: 1.25">{v.heading}</Title><span style="font-size: 20px; font-weight: 700">{v.total}개</span>
+          <div class="listhead">
+            <div aria-live="polite" class="listname">
+              <Title id="list" tabindex="-1" style="margin: 0; font-family: var(--fat); font-weight: 400; line-height: 1.25">{v.heading}</Title><span style="font-size: 20px; font-weight: 700">{v.total}개</span>
             </div>
             {v.filtered && (<>
-              <button type="button" onClick={v.reset} style="height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: var(--ink); color: var(--bg); font-size: 17px; font-weight: 700">전체 글 보기</button>
+              <button type="button" class="all" onClick={v.reset}>전체 글<span> 보기</span></button>
             </>)}
           </div>
-          <div class="rest">
+          <div class="rest" data-short={v.short}>
             {v.view.map((p) => <Fragment key={p.slug}>
               <article>
                 <a href={p.href} tabindex="-1" aria-hidden="true" class="pic" style={`background: ${p.ground}`}>
@@ -186,14 +198,14 @@ export class Home extends Component {
                 <div class="say">
                   <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 17px; font-weight: 700"><span style={`padding: 2px 10px; border-radius: 8px; background: ${p.ground}; color: #1d1d1f`}>{p.catLabel}</span><span>{p.date}</span>
                   </div>
-                  <Name style="margin: 0; font-size: clamp(22px, 2.2vw, 27px); font-weight: 800; line-height: 1.38; letter-spacing: -0.015em">
+                  <Name class="t">
                     <a href={p.href}>
                       {p.titleParts.map((s, i) => <Fragment key={i}><span style={s.look}>{s.t}</span>
                       </Fragment>)}</a></Name>
-                  <p style="margin: 0; font-size: 18px; line-height: 1.6; color: var(--sub)">
+                  <p class="d">
                     {p.descParts.map((s, i) => <Fragment key={i}><span style={s.look}>{s.t}</span>
                     </Fragment>)}</p>
-                  <div style="display: flex; flex-wrap: wrap; gap: 8px">
+                  <div class="k">
                     {p.tagList.map((t, i) => <Fragment key={i}>
                       <button type="button" onClick={t.pick} style="height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--chip); color: var(--ink); font-size: 16px; font-weight: 700">{t.name}</button>
                     </Fragment>)}
