@@ -9,8 +9,8 @@ export const SITE = {
   hidden: 'foret-private',
   branch: 'main',
   workflow: 'deploy.yml',
-  // 저장 기록에 남는 이름과 주소입니다. 진짜 이메일 대신 GitHub가 주는 가림 주소를 씁니다.
-  author: { name: 'FORET02', email: '90364637+FORET02@users.noreply.github.com' },
+  // 저장 기록에 남는 이름과 이메일입니다. 기록 끝의 Signed-off-by에도 씁니다.
+  author: { name: 'FORET02', email: 'doeun1101@gmail.com' },
   name: 'FORET 로그',
   who: 'FORET',
   hello: '안녕하세요, FORET입니다',

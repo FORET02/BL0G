@@ -64,7 +64,7 @@ async function closed() { const r = await github('', { alone: true }); if (r.pri
 // 방금 만들어 비어 있는 저장소에는 첫 파일을 하나 넣어야 글을 저장할 수 있습니다.
 async function fill() {
   await closed();
-  try { await github(`/git/ref/heads/${shut}`, { alone: true }); } catch (e) { if (e.status !== 409 && e.status !== 404) throw e; await github('/contents/README.md', { method: 'PUT', alone: true, body: { message: '저장소 준비', content: await base64(new Blob([`# ${SITE.name}에서 나만 보는 글\n\n이 저장소는 비공개로 두세요.\n`])), author: SITE.author, committer: SITE.author } }); }
+  try { await github(`/git/ref/heads/${shut}`, { alone: true }); } catch (e) { if (e.status !== 409 && e.status !== 404) throw e; await github('/contents/README.md', { method: 'PUT', alone: true, body: { message: signed('저장소 준비'), content: await base64(new Blob([`# ${SITE.name}에서 나만 보는 글\n\n이 저장소는 비공개로 두세요.\n`])), author: SITE.author, committer: SITE.author } }); }
 }
 export async function readAlone() { await closed(); const f = await github(at(LIST, shut), { alone: true }).catch((e) => { if (e.status === 404 || e.status === 409) return null; throw e; }); return listed(f, true); }
 
@@ -80,13 +80,14 @@ export const known = (sha) => mine.add(sha);
 const tried = new Map(); // 새 글은 같은 글을 다시 누른 것인지도 봅니다. 주소가 같은 다른 새 글이 먼저 올린 글을 덮지 않게 합니다.
 
 // 지금 저장소의 끝에 이어 붙입니다. 그 사이에 다른 저장이 끼어들면 새로 읽고 다시 합니다.
+const signed = (message) => `${message}\n\nSigned-off-by: ${SITE.author.name} <${SITE.author.email}>`;
 async function push(alone, make) {
   const ask = (path, o) => github(path, { ...o, alone }), branch = on(alone); let why = '';
   for (let turn = 0; turn < 3; turn++) {
     const head = (await ask(`/git/ref/heads/${branch}`)).object.sha, look = (path) => ask(at(path, head)).then((r) => r, (e) => { if (e.status === 404) return null; throw e; });
     const { tree, message, ready } = await make(look); if (!tree) return { sha: head };
     const base = (await ask(`/git/commits/${head}`)).tree.sha, next = await ask('/git/trees', { method: 'POST', body: { base_tree: base, tree } });
-    const { sha } = await ask('/git/commits', { method: 'POST', body: { message, tree: next.sha, parents: [head], author: SITE.author } }); ready?.();
+    const { sha } = await ask('/git/commits', { method: 'POST', body: { message: signed(message), tree: next.sha, parents: [head], author: SITE.author, committer: SITE.author } }); ready?.();
     try { await ask(`/git/refs/heads/${branch}`, { method: 'PATCH', body: { sha, force: false } }); return { sha }; }
     catch (e) {
       // 저장은 됐는데 답만 못 받았을 수 있으므로 한 번 더 확인합니다.
