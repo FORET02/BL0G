@@ -1,0 +1,6 @@
+---
+import List from '../../layouts/List.astro';
+import { CATEGORIES } from '../../site.mjs';
+export const getStaticPaths = () => CATEGORIES.map((cat) => ({ params: { id: cat.id }, props: { cat } }));
+---
+<List cat={Astro.props.cat} />

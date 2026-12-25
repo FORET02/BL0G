@@ -1,0 +1,14 @@
+---
+import { getImage } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../site.mjs';
+// 우주먼지를 고르는 창에는 작게 줄인 사진을 씁니다. 큰 사진을 한꺼번에 받지 않게 하기 위해서입니다.
+const big = Object.entries(import.meta.glob('../../assets/photos/*.webp', { eager: true, import: 'default' }));
+const small = Object.fromEntries(await Promise.all(big.map(async ([path, src]) => [path.split('/').pop().replace('.webp', ''), (await getImage({ src, width: 240, height: 240, format: 'webp', quality: 76 })).src])));
+---
+<Base title={`글쓰기 | ${SITE.name}`} hidden connect={`'self' blob: ${SITE.api}`} frame="https://www.youtube-nocookie.com">
+<div id="app"><p style="padding: 40px 24px; font-weight: 700">글쓰기 화면을 여는 중입니다.</p></div>
+<noscript><p style="padding: 0 24px">글쓰기 화면은 자바스크립트가 켜져 있어야 열립니다.</p></noscript>
+<script id="small" type="application/json" set:html={JSON.stringify(small)} />
+<script src="../../scripts/write.js"></script>
+</Base>

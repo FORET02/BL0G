@@ -1,0 +1,7 @@
+---
+import List from '../../../../layouts/List.astro';
+import { allPosts, later } from '../../../../lib/posts.js';
+import { CATEGORIES } from '../../../../site.mjs';
+export const getStaticPaths = async () => { const posts = await allPosts(); return CATEGORIES.flatMap((cat) => later(posts.filter((p) => p.cat.id === cat.id).length).map((n) => ({ params: { id: cat.id, n: String(n) }, props: { cat, page: n } }))); };
+---
+<List cat={Astro.props.cat} page={Astro.props.page} />

@@ -1,0 +1,17 @@
+---
+// 첫 페이지, 카테고리, 그 둘의 2쪽부터가 함께 쓰는 틀
+import { renderToString } from 'preact-render-to-string';
+import { h } from 'preact';
+import Base from './Base.astro';
+import { Home } from '../ui/Home.jsx';
+import { allPosts, brief, pack, cats } from '../lib/posts.js';
+import { SITE } from '../site.mjs';
+const { cat, page = 1 } = Astro.props;
+const props = { posts: (await allPosts()).map(brief), cats, start: cat?.id ?? '', page };
+const title = cat || page > 1 ? `${cat?.label ?? '전체 글'}${page > 1 ? ` ${page}쪽` : ''} | ${SITE.name}` : SITE.name;
+---
+<Base title={title} description={cat ? `${cat.label} 글을 모았습니다.` : SITE.about}>
+<div id="app" set:html={renderToString(h(Home, props))} />
+<script id="data" type="application/json" set:html={pack(props)} />
+<script src="../scripts/home.js"></script>
+</Base>

@@ -1,18 +1,2 @@
-import siteConfig from '@config/site';
-
-export async function GET() {
-  const baseUrl = import.meta.env.BASE_URL ?? '/';
-  const normalizedBaseUrl =
-    baseUrl === '/' ? '' : baseUrl.replace(/\/$/, '');
-
-  const robots = `User-agent: *
-Allow: /
-
-Sitemap: ${siteConfig.siteUrl}${normalizedBaseUrl}/sitemap-index.xml`;
-
-  return new Response(robots, {
-    headers: {
-      'Content-Type': 'text/plain; charset=utf-8',
-    },
-  });
-}
+import { full } from '../lib/feed.js';
+export const GET = () => new Response(`User-agent: *\nAllow: /\n\nSitemap: ${full('sitemap-index.xml')}\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

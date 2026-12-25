@@ -1,30 +1,22 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import siteConfig from '@config/site';
-import { getLangFromUrl, useTranslations, useTranslatedPath } from '@i18n/utils';
-import { DEFAULT_LOCALE } from '@lib/language';
-
-const lang = getLangFromUrl(Astro.url);
-const t = useTranslations(lang);
-const translatePath = useTranslatedPath(lang);
+import { renderToString } from 'preact-render-to-string';
+import { h } from 'preact';
+import Base from '../layouts/Base.astro';
+import { BASE, Logo, Foot } from '../ui/parts.jsx';
+import { dust } from '../lib/looks.js';
+import { SITE } from '../site.mjs';
 ---
-<Layout title={t('ui.not_found')} description={t('ui.not_found')}>
-  <div class="sect404">
-    <div class="sect404__wrapper">
-      <div class="sect404__top">
-        <div>4</div>
-        <span class="icon">🤔</span>
-        <div>4</div>
-      </div>
-
-      <div class="sect404__text">{t('ui.not_found')}</div>
-      <div class="article__category category">
-        <div class="category__item category__item--light-blue">
-          <a class="category__item category__item--light-blue" href={translatePath('/')}>
-            💻 {siteConfig.title[lang] ?? siteConfig.title[DEFAULT_LOCALE]}
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
-</Layout>
+<Base title={`없는 주소 | ${SITE.name}`} hidden>
+<div id="top" class="log">
+<header class="head" set:html={renderToString(h(Logo, {}))} />
+<main style="display: flex; flex-wrap: wrap; align-items: center; gap: 28px 48px; padding: 40px var(--edge) 88px; box-sizing: border-box">
+{dust('none') && <img src={dust('none')} alt="" width="280" height="280" style="border-radius: 28px; display: block; max-width: 100%; height: auto" />}
+<div style="flex: 1 1 300px">
+<h1 style="margin: 0 0 8px; font-size: clamp(28px, 4vw, 44px); font-weight: 800; line-height: 1.35">이 주소에는 글이 없습니다</h1>
+<p style="margin: 0 0 22px; font-size: 19px">지운 글이거나 주소가 바뀌었을 수 있습니다.</p>
+<p class="ways" style="margin: 0"><a class="dark" href={BASE}>전체 글 보기</a></p>
+</div>
+</main>
+<Fragment set:html={renderToString(h(Foot, {}))} />
+</div>
+</Base>

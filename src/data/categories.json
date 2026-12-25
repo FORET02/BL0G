@@ -1,0 +1,7 @@
+[
+  { "id": "issue", "label": "보안 이슈", "look": "blue" },
+  { "id": "forensic", "label": "디지털 포렌식", "look": "orange" },
+  { "id": "daily", "label": "일상", "look": "green" },
+  { "id": "linux", "label": "리눅스", "look": "yellow" },
+  { "id": "network", "label": "네트워크", "look": "pink" }
+]

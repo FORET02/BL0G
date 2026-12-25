@@ -1,0 +1,21 @@
+---
+import { renderToString } from 'preact-render-to-string';
+import { h } from 'preact';
+import Base from '../../layouts/Base.astro';
+import { Post } from '../../ui/Post.jsx';
+import { allPosts, brief, pack } from '../../lib/posts.js';
+import { SITE } from '../../site.mjs';
+export async function getStaticPaths() {
+  const posts = await allPosts(), card = (p) => p && { ...brief(p), ground: p.cat.ground, img: p.cat.img };
+  return posts.map((p, i) => {
+    const prev = posts[i + 1], next = posts[i - 1], alike = posts.filter((x) => x !== p && x !== prev && x !== next).map((x) => [x.tags.filter((t) => p.tags.includes(t)).length, x]).filter(([n]) => n).sort((a, b) => b[0] - a[0])[0]?.[1];
+    return { params: { slug: p.slug }, props: { slug: p.slug, title: p.title, desc: p.desc, date: p.date, cat: p.cat, tags: p.tags, cover: p.cover, shot: p.shot, blocks: p.blocks, toc: p.toc, prev: card(prev), next: card(next), alike: card(alike) } };
+  });
+}
+const props = Astro.props;
+---
+<Base title={props.title} description={props.desc} image={props.cover} frame={'https://www.youtube-nocookie.com' + (SITE.comments.repoId ? ' https://giscus.app' : '')}>
+<div id="app" set:html={renderToString(h(Post, props))} />
+<script id="data" type="application/json" set:html={pack(props)} />
+<script src="../../scripts/post.js"></script>
+</Base>

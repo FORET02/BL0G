@@ -1,0 +1,24 @@
+---
+// 예전 블로그의 주소(/security/...)로 들어온 사람을 새 주소로 보냅니다. 글을 지웠으면 홈으로 보냅니다.
+import { full, postUrl } from '../../lib/feed.js';
+import { allPosts } from '../../lib/posts.js';
+import { SITE } from '../../site.mjs';
+export async function getStaticPaths() {
+  const posts = await allPosts(), has = (s) => (posts.some((p) => p.slug === s) ? postUrl(s) : full());
+  return [[undefined, posts.some((p) => p.cat.id === 'issue') ? full('category/issue/') : full()], ['2025-security-issue', has('2025-security-issue')], ['2026_first_security', has('2026-first-security')], ['2026_security_issue', has('2026-security-issue')]].map(([old, to]) => ({ params: { old }, props: { to } }));
+}
+const { to } = Astro.props;
+---
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="refresh" content={`0; url=${to}`} />
+<link rel="canonical" href={to} />
+<title>{SITE.name}</title>
+</head>
+<body>
+<p><a href={to}>새 주소로 이동하기</a></p>
+</body>
+</html>

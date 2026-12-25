@@ -1,0 +1,6 @@
+---
+import List from '../../layouts/List.astro';
+import { allPosts, later } from '../../lib/posts.js';
+export const getStaticPaths = async () => later((await allPosts()).length).map((n) => ({ params: { n: String(n) }, props: { page: n } }));
+---
+<List page={Astro.props.page} />
