@@ -14,13 +14,13 @@ export const SITE = {
   name: 'FORET 로그',
   who: 'FORET',
   hello: '안녕하세요, FORET입니다',
-  about: '보안과 개발을 공부하며 알게 된 것과 일상을 적고 있습니다.',
+  about: '보안과 개발을 공부하면서 배운 것들을 기록하고 있습니다.',
   // "소개 더 보기"를 누르면 나오는 줄입니다. 비워 두면 단추가 나오지 않습니다.
   more: [
-    { k: '이 블로그는', v: '보안과 개발 이야기부터 일상, 잡담, 그 밖의 이것저것까지 편하게 적는 블로그입니다.' },
+    { k: '이 블로그는', v: '공부한 내용을 정리하고 일상이나 잡담도 올리는 곳입니다.' },
     { k: 'GitHub', v: 'github.com/FORET02', href: 'https://github.com/FORET02' }
   ],
-  footer: '보안과 개발, 일상과 잡담을 적는 블로그입니다.',
+  footer: '보안, 개발, 그리고 일상을 기록하는 블로그입니다.',
   // 댓글(Giscus): giscus.app에서 받은 값을 저장소 설정(Variables)에 PUBLIC_GISCUS_... 이름으로 넣으면 글 아래에 댓글이 나옵니다.
   comments: {
     repo: import.meta.env?.PUBLIC_GISCUS_REPO ?? '',

@@ -1,6 +1,6 @@
 # FORET 로그
 
-보안과 개발, 일상과 잡담을 적는 블로그입니다.
+보안, 개발, 그리고 일상을 기록하는 블로그입니다.
 
 - 블로그: https://foret02.github.io/BL0G/
 - 글쓰기: https://foret02.github.io/BL0G/write/ (블로그 주인의 GitHub 키가 있어야 열립니다)
