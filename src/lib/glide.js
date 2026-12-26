@@ -1,6 +1,6 @@
 // 화면을 부드럽게 옮깁니다. 천천히 출발해서 천천히 멈추고, 멀수록 조금 더 오래 갑니다.
 // 움직임의 빠르기는 아래 두 줄(TIME, EASE)에서 바꿉니다.
-const TIME = (far) => Math.min(1050, 360 + far * 0.43);
+const TIME = (far) => Math.min(650, 300 + far * 0.22);
 const EASE = (p) => (1 - Math.cos(Math.PI * p ** 0.8)) / 2;
 const TOUCH = ['wheel', 'touchmove', 'mousedown', 'keydown'];
 
