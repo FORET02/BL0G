@@ -15,7 +15,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible,pre:focus-visible,.sc
 .moon{flex:none;box-sizing:border-box;border:4px solid var(--rim);background:#1d1d1f;color:#ffffff;display:grid;place-items:center;padding:0}
 [data-dark="on"] .moon{background:#eedb58;color:#1d1d1f}
 .pen{flex:none;box-sizing:border-box;height:54px;display:inline-flex;align-items:center;gap:8px;padding:0 22px 0 18px;border-radius:27px;background:#eedb58;color:#1d1d1f;font-size:18px;font-weight:700;line-height:1;white-space:nowrap}
-.log .pen:hover{text-decoration:none}
+.log .pen:hover,.log .mine a:hover{text-decoration:none}
+.posthead a:focus-visible{outline-color:#1d1d1f}
+.mine{display:inline-flex;flex-wrap:wrap;gap:8px}
+.mine a{display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 18px 0 14px;border-radius:22px;background:#fff;color:#1d1d1f;font-size:17px;font-weight:700;line-height:1;white-space:nowrap}
 header>.pen{margin-left:auto}
 @media (max-width:790px){header:has(>.pen){column-gap:12px!important}.pen{padding:0 18px}.pen svg{display:none}}
 @media (max-width:720px){header:has(>.pen)>.finder{max-width:none}}
@@ -203,6 +206,7 @@ html:has(.wr){scroll-padding-bottom:108px}
 @media (min-width:900px){.wr .heropic{margin:0}}
 .wr .pickpic{position:absolute;left:50%;bottom:clamp(40px,4vw,60px);transform:translateX(-50%);display:flex;align-items:center;height:48px;padding:0 20px;border-radius:24px;background:var(--solid);color:#fff;font-size:17px;font-weight:700;white-space:nowrap}
 .album{width:min(960px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:32px;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+.bye{width:min(620px,calc(100% - 24px))}
 .album::backdrop{background:rgb(0 0 0/.6)}
 .albumin{padding:clamp(18px,3vw,32px)}
 .albumlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,132px),1fr));gap:12px}

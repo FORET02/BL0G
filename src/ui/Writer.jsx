@@ -111,6 +111,35 @@ class Maker extends Component {
   }
 }
 
+// 글 화면에서 "삭제하기"를 누르고 왔을 때 한 번 더 묻는 창. 여기서 눌러야만 지워집니다.
+class Bye extends Component {
+  componentDidMount() { this.box.showModal(); document.documentElement.style.overflow = 'hidden'; }
+  componentWillUnmount() { document.documentElement.style.overflow = ''; }
+  gone = (b) => ['sent', 'done', 'late'].includes(b.step);
+  // 단추가 바뀌면 누르던 자리가 없어지므로, 바뀐 제목으로 옮겨 줍니다.
+  componentDidUpdate({ bye: a }) { const b = this.props.bye; if (a.step !== b.step && !(this.gone(a) && this.gone(b))) this.head.focus(); }
+  leave = () => { const b = this.props.bye; if (this.gone(b)) b.fresh(); else if (b.step !== 'busy') location.href = b.back; };
+  // Esc를 두 번 누르면 브라우저가 막을 새 없이 창을 닫습니다. 지우는 중이면 결과를 볼 수 있게 다시 엽니다.
+  shut = () => { if (this.props.bye.step === 'busy') this.box?.showModal(); else this.leave(); };
+  render({ bye: b }) {
+    const wide = GO + 'justify-content: center; flex: 1 1 200px; min-height: 60px; height: auto; border-radius: 30px; ', busy = b.step === 'busy', gone = this.gone(b);
+    return (
+      <dialog class="album bye" ref={(x) => { this.box = x; }} onCancel={(e) => { e.preventDefault(); this.leave(); }} onClose={this.shut} aria-labelledby="bye-t" aria-describedby="bye-n bye-d">
+        <div class="albumin">
+          <h2 id="bye-t" tabindex="-1" autofocus ref={(x) => { this.head = x; }} class="fat" style="margin: 0 0 16px; font-size: clamp(28px, 3.4vw, 38px); line-height: 1.3">{gone ? '글을 삭제했습니다' : busy ? '삭제하고 있습니다' : '이 글을 삭제할까요?'}</h2>
+          <p id="bye-n" style="margin: 0 0 14px; padding: 16px 20px; border-radius: 20px; background: var(--chip); font-size: 20px; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere">{b.title}</p>
+          <p id="bye-d" role="status" style="margin: 0 4px 22px; line-height: 1.65">{b.text}</p>
+          {b.error && <p role="alert" style="margin: 0 0 22px; padding: 14px 20px; border-radius: 18px; background: #eedb58; color: #1d1d1f; font-weight: 700; line-height: 1.5">{b.error}</p>}
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
+            {gone ? <><a href={BASE} style={wide + 'background: var(--ink); color: var(--bg)'}>홈으로</a><button type="button" onClick={b.fresh} style={wide + 'background: var(--chip); color: inherit'}>새 글 쓰기</button></>
+              : <><button type="button" onClick={b.go} aria-disabled={busy ? 'true' : 'false'} style={wide + (busy ? 'background: var(--chip); color: var(--sub)' : 'background: #f6b9b1; color: #1d1d1f')}>{busy ? '잠시만 기다려 주세요' : '삭제하기'}</button>{!busy && <a href={b.back} style={wide + 'background: var(--chip); color: inherit'}>그만두기</a>}</>}
+          </div>
+        </div>
+      </dialog>
+    );
+  }
+}
+
 // 우주먼지를 고르는 창. 색을 누르면 그 색의 사진만 나옵니다.
 class Shelf extends Component {
   componentDidMount() { this.box.showModal(); this.box.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); document.documentElement.style.overflow = 'hidden'; }
@@ -289,16 +318,19 @@ const blank = (cats) => ({ cat: cats[0].id, title: '', tags: [], blocks: [born({
 const when = (at) => { const d = new Date(at); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const typed = (blob, ext) => new Blob([blob], { type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) });
 
+// 글 화면에서 "수정하기"(edit)나 "삭제하기"(drop)를 누르고 왔는지 주소에서 봅니다.
+const asked = () => { const q = new URLSearchParams(location.search), how = ['edit', 'drop'].find((k) => q.get(k)); return how ? { how, slug: q.get(how), step: '', error: '' } : null; };
+
 export class Writer extends Component {
   constructor(props) {
     super(props); const cats = CATEGORIES.map(suit), first = blank(cats);
-    this.state = { cats, savedCats: CATEGORIES.map((c) => c.id), ...first, sel: first.blocks[0].id, menu: null, menuText: '', mode: 'write', drafts: false, forms: false, past: [], typing: '', sent: false, linking: false, linked: PRACTICE, keep: vault.has() ? 'device' : 'tab', tagText: '', maker: null, copied: '', focus: 0, ready: 0, hiding: null, notice: '', saved: '', posts: [], own: [], hidden: '', known: [], hue: null, stash: [], sure: '', job: null, draft: crypto.randomUUID(), keyText: '', passText: '', stored: vault.has(), busy: false, gateNote: '' };
+    this.state = { cats, savedCats: CATEGORIES.map((c) => c.id), ...first, sel: first.blocks[0].id, menu: null, menuText: '', mode: 'write', drafts: false, forms: false, past: [], typing: '', sent: false, linking: false, linked: PRACTICE, keep: vault.has() ? 'device' : 'tab', tagText: '', maker: null, copied: '', focus: 0, ready: 0, hiding: null, notice: '', saved: '', posts: [], own: [], hidden: '', known: [], hue: null, stash: [], sure: '', job: null, draft: crypto.randomUUID(), keyText: '', passText: '', stored: vault.has(), busy: false, gateNote: '', want: asked(), offer: null };
   }
   // 대표로 고른 사진을 글에서 빼면 대표에서도 뺍니다. 지운 사진이 몰래 올라가지 않게 합니다.
   uncover(s, o) { return o.blocks && !('cover' in o) && s.cover && s.cover !== 'dust' && used(s.blocks).includes(s.cover) && !used(o.blocks).includes(s.cover) ? { ...o, cover: null } : o; }
   snap(s) { return [...s.past.slice(-199), { blocks: s.blocks, title: s.title, tags: s.tags, cat: s.cat, cats: s.cats, slug: s.slug, desc: s.desc, cover: s.cover, dust: s.dust }]; }
   // 바꾸기 전 상태를 남겨 두고 바꿉니다. 같은 칸을 이어서 칠 때는 한 번만 남기고, 잠깐 쉬었다가 치면 새로 남깁니다.
-  change(fn, typing = '') { const now = Date.now(), run = now - (this.typedAt ?? 0) < 1500 && now - (this.runAt ?? 0) < 5000; this.typedAt = now; if (!run || typing !== this.state.typing) this.runAt = now; this.setState((s) => ({ ...this.uncover(s, fn(s)), past: run && typing && typing === s.typing ? s.past : this.snap(s), typing, sent: false, linking: false })); }
+  change(fn, typing = '') { const now = Date.now(), run = now - (this.typedAt ?? 0) < 1500 && now - (this.runAt ?? 0) < 5000; this.typedAt = now; if (!run || typing !== this.state.typing) this.runAt = now; this.setState((s) => ({ ...this.uncover(s, fn(s)), past: run && typing && typing === s.typing ? s.past : this.snap(s), typing, sent: false, linking: false, ...(s.offer ? { offer: null, notice: s.offer.notice === s.notice ? '' : s.notice } : {}) })); }
   edit(id, patch, typing = '') { this.change((s) => ({ blocks: s.blocks.map((b) => (b.id === id ? { ...b, ...(typeof patch === 'function' ? patch(b) : patch) } : b)) }), typing); }
   put(kind, at) {
     const [, , base] = T[kind], b = born({ type: kind, ...JSON.parse(JSON.stringify(base)) }); this.ask = ['img', 'imgs', 'file'].includes(kind);
@@ -308,7 +340,8 @@ export class Writer extends Component {
   place(id, made, sel = made[0].id) {
     this.change((x) => { const l = x.blocks.slice(); let at = l.findIndex((y) => y.id === id); if (at < 0) at = l.findIndex((y) => y.id === x.sel); if (at < 0) at = l.length - 1; const over = l[at]?.type === 'text' && !l[at].v.replace('/', '').trim(); l.splice(over ? at : at + 1, over ? 1 : 0, ...made); return { blocks: l, sel, menu: null, mode: 'write' }; });
   }
-  tell = (notice) => this.setState({ notice });
+  // offer는 알림 옆에 함께 보여 줄 단추입니다. 다른 알림으로 바뀌면 단추도 사라집니다.
+  tell = (notice, offer = null) => this.setState({ notice, offer: offer && { ...offer, notice } });
 
   // ----- 사진과 파일 -----
   async photos(files, use) {
@@ -356,7 +389,7 @@ export class Writer extends Component {
     let all = []; try { all = await drafts.all(); } catch { return; }
     const list = all.filter((d) => !d.id.startsWith('pic:')).sort((a, b) => b.at - a.at), need = new Set(list.flatMap((d) => d.pics ?? []));
     for (const p of all) if (p.id.startsWith('pic:') && !need.has(p.id) && p.at < Date.now() - 86_400_000) drafts.drop(p.id).catch(() => {});
-    this.setState({ stash: list }); if (!list.length) { this.claim(this.state.draft); return; }
+    this.setState({ stash: list }); if (!list.length || this.state.want) { this.claim(this.state.draft); return; }
     for (const d of list) if (await this.claim(d.id)) { await this.openDraft(d, true); this.tell('쓰던 글을 이어서 열었습니다. 새로 쓰려면 위의 "내 글"에서 "새 글 쓰기"를 누르세요.'); return; }
     this.claim(this.state.draft);
   }
@@ -364,7 +397,7 @@ export class Writer extends Component {
     if (!held && !(await this.claim(d.id))) return this.tell('이 글은 다른 창에서 쓰고 있습니다.');
     const map = new Map(); try { const all = await drafts.all(), now = all.find((p) => p.id === d.id); if (!now) { this.claim(this.state.draft); this.setState((x) => ({ stash: x.stash.filter((y) => y.id !== d.id) })); return this.tell('이 글은 다른 창에서 이미 올렸거나 지웠습니다.'); } d = now; for (const p of all) if (d.pics?.includes(p.id)) { const o = { blob: p.blob, ext: p.ext, name: p.name, path: p.path, id: p.id }; map.set(p.id, p.name ? keep(o) : await keepPhoto(o).catch(() => keep(o))); } } catch { /* 사진 없이 엽니다 */ }
     const to = (u) => (String(u ?? '').startsWith('pic:') ? map.get(u) ?? '' : u); if (d.origin?.sha) known(d.origin.sha);
-    this.open({ ...d, blocks: swap(d.blocks, to).map((b) => (b.pics ? { ...b, pics: b.pics.filter(Boolean) } : b)), cover: to(d.cover) || null }, d.id, d.look);
+    this.open({ ...d, blocks: swap(d.blocks, to).map((b) => (b.pics ? { ...b, pics: b.pics.filter(Boolean) } : b)), cover: to(d.cover) || null }, d.id, d.look); return true;
   }
   open(doc, draft = crypto.randomUUID(), look = null) {
     this.store(); // 지금 쓰던 글을 먼저 저장하고 다른 글을 엽니다
@@ -381,16 +414,47 @@ export class Writer extends Component {
   }
 
   // ----- 올린 글 -----
-  async openPost(slug, alone = false, mode = 'write') {
-    const mine = this.state.stash.find((d) => d.origin?.slug === slug && !!d.origin.alone === alone); await this.store(); if (mine) return this.openDraft(mine); if (this.busy) return; this.busy = true; this.tell('글을 불러오는 중입니다.');
+  // fresh면 고치다가 둔 것이 있어도 저장소에 있는 글을 새로 읽습니다.
+  async openPost(slug, alone = false, mode = 'write', fresh = false) {
+    const mine = !fresh && this.state.stash.find((d) => d.origin?.slug === slug && !!d.origin.alone === alone); await this.store(); if (mine) return this.openDraft(mine); if (this.busy) return; this.busy = true; this.tell('글을 불러오는 중입니다.');
     try {
       const f = await readPost(slug, alone); known(f.sha); const [h, md] = splitHead(f.text), dust = String(h.image ?? '').startsWith('dust:') ? h.image.slice(5) : null, blocks = fromMd(md), first = blocks.find((b) => b.type === 'img' && b.src)?.src, map = new Map(), pics = used([...blocks, { type: 'img', src: h.image }]).filter((u) => /^\.\/images\//.test(u));
       await Promise.all(pics.map(async (u) => { const path = u.slice(2), ext = path.split('.').pop(); try { map.set(u, await keepPhoto({ blob: typed(await readPicture(path, alone), ext), ext, path })); } catch (e) { if (e.status !== 404) throw e; } }));
       const to = (u) => map.get(u) ?? u, files = used([...blocks, { type: 'img', src: h.image }]).filter((u) => u.startsWith('./')).map((u) => u.slice(2));
       if (!this.state.cats.some((c) => c.id === h.category)) await this.arrive(); const look = alone ? this.state.own.find((p) => p.slug === slug)?.look : null;
       // 저절로 채운 소개와 대표 사진은 다시 저절로 채워지게 둡니다. 본문에서 지운 문장이나 사진이 소개와 표지에 남지 않게 합니다.
-      this.open({ cat: h.category, title: String(h.title ?? ''), tags: [].concat(h.keywords ?? []).map(String), blocks: swap(blocks, to), slug, desc: h.description === this.doc({ ...this.state, blocks }).auto ? null : String(h.description ?? ''), cover: dust ? (first ? 'dust' : null) : !h.image || h.image === first ? null : to(h.image), dust: dust ?? ((!alone && this.state.posts.find((p) => p.slug === slug)?.dust) || null), alone, origin: { slug, date: h.date, files, sha: f.sha, alone } }, undefined, look); if (mode !== 'write') this.setState({ mode, sel: null });
+      this.open({ cat: h.category, title: String(h.title ?? ''), tags: [].concat(h.keywords ?? []).map(String), blocks: swap(blocks, to), slug, desc: h.description === this.doc({ ...this.state, blocks }).auto ? null : String(h.description ?? ''), cover: dust ? (first ? 'dust' : null) : !h.image || h.image === first ? null : to(h.image), dust: dust ?? ((!alone && this.state.posts.find((p) => p.slug === slug)?.dust) || null), alone, origin: { slug, date: h.date, files, sha: f.sha, alone } }, undefined, look); if (mode !== 'write') this.setState({ mode, sel: null }); return true;
     } catch (e) { this.trouble(e); } finally { this.busy = false; }
+  }
+  // 글 화면에서 누르고 온 일을 이어서 합니다. 키로 연결한 다음에, 블로그에 있는 글일 때만 합니다. 삭제는 여기서 하지 않고 한 번 더 묻습니다.
+  async follow() {
+    if (!this.state.want) return; await this.first; await new Promise((r) => this.setState({}, r));
+    const w = this.state.want, post = w && this.state.posts.find((p) => p.slug === w.slug); if (!w || w.step) return;
+    if (!post) { this.setState({ want: null }); if (!this.listed) return this.tell('글 목록을 읽지 못했습니다. 인터넷 연결을 확인하고 이 화면을 새로 고쳐 주세요.'); this.plainUrl(); return this.tell('이 글을 블로그에서 찾지 못했습니다. 이미 삭제한 글일 수 있습니다. 올린 글은 "내 글"에서 볼 수 있습니다.'); }
+    if (w.how === 'drop') return this.setState({ want: { ...w, title: post.title, step: 'ask' } });
+    const left = this.state.stash.find((d) => d.origin?.slug === w.slug && !d.origin.alone);
+    if (!(await this.openPost(w.slug))) return this.setState((s) => (s.linking ? {} : { want: null }));
+    this.setState({ want: null }); this.plainUrl();
+    if (!left) return this.tell('');
+    // 올린 글을 먼저 읽은 다음에 버립니다. 읽지 못하면 고치던 내용이 그대로 남습니다.
+    const drop = { label: '정말 버리기', go: async () => { if (await this.openPost(w.slug, false, 'write', true)) { await this.toss(left.id); this.tell(''); } else this.setState((s) => (s.linking ? {} : { offer: { ...drop, notice: s.notice } })); } };
+    this.tell('지난번에 고치다가 둔 내용을 이어서 열었습니다.', { label: '버리고 올린 글로 열기', go: () => this.tell('고치다가 둔 내용은 버리면 되살릴 수 없습니다.', drop) });
+  }
+  byeView(s) {
+    const w = s.want; if (w?.how !== 'drop' || !w.step || !s.linked || s.linking) return null; const kept = w.left ? ' 고치다가 둔 내용은 "내 글"에 새 글로 남겨 두었습니다.' : '';
+    const text = { ask: '홈, 카테고리, 검색에서 모두 사라집니다. GitHub의 지난 기록에는 남아 있으니, 비밀번호나 키가 있었다면 꼭 새로 바꾸세요.', busy: '다 지울 때까지 창을 닫지 마세요.', sent: '저장소에서 지웠습니다. 블로그에서는 1~2분 뒤에 사라집니다. 이 창에서 기다리면 끝났을 때 알려 드립니다.' + kept, done: '블로그에서도 사라졌습니다.' + kept, late: '저장소에서는 지웠지만 블로그에서 사라졌는지 확인하지 못했습니다. 조금 뒤에 홈을 새로 고쳐 확인해 주세요.' + kept }[w.step];
+    return { ...w, text, back: `${BASE}posts/${encodeURIComponent(w.slug)}/`, go: () => this.bye(), fresh: () => { this.setState({ want: null }); this.plainUrl(); } };
+  }
+  plainUrl() { history.replaceState(null, '', location.pathname); }
+  async bye() {
+    const w = this.state.want; if (!w || this.busy || this.saving) return; this.busy = this.saving = true; const { slug } = w, to = (o) => this.setState((s) => (s.want?.slug === slug ? { want: { ...s.want, ...o } } : {})); to({ step: 'busy', error: '' });
+    try {
+      const { sha } = await this.remove(slug, false, ''); (this.gone ??= new Set()).add(slug); this.plainUrl();
+      // 이 글을 고치다가 둔 것은 새 글로 남겨 둡니다. 다른 창에서 더 썼을 수 있으니 지금 저장된 것을 다시 읽고, 다른 창에서 쓰고 있는 것은 건드리지 않습니다.
+      const all = await drafts.all().catch(() => null), kept = []; for (const d of all ?? []) if (d.origin?.slug === slug && !d.origin.alone && !(await this.claimed(d.id))) { const rec = { ...d, origin: null }; await drafts.put(rec).then(() => kept.push(rec), () => {}); }
+      this.setState((s) => ({ posts: s.posts.filter((p) => p.slug !== slug), stash: all ? all.filter((d) => !d.id.startsWith('pic:')).sort((a, b) => b.at - a.at).map((d) => kept.find((k) => k.id === d.id) ?? d) : s.stash })); to({ step: 'sent', left: kept.length > 0 });
+      watch({ sha, slug, want: '', base: BASE, built: () => {} }).then((list) => { this.gone.delete(slug); this.seePosts(list); to({ step: 'done' }); }, (e) => to({ step: 'late', error: e?.kind === 'build' ? 'GitHub가 블로그를 다시 만들지 못해서, 이 글이 아직 블로그에 보일 수 있습니다.' : '' }));
+    } catch (e) { if (e?.kind === 'key' && !PRACTICE) { to({ step: '' }); this.trouble(e); } else to({ step: 'ask', error: say(e) }); } finally { this.busy = this.saving = false; }
   }
   // 저장소 한 곳에서 글과 그 글에만 쓴 사진을 지웁니다. 그 사이에 다른 곳에서 바뀐 글이면 지우지 않습니다.
   async remove(slug, alone, sha) {
@@ -486,7 +550,7 @@ export class Writer extends Component {
     else if (REAL && !/^github_pat_\w{20,}$/.test(key)) return fail('github_pat_로 시작하는 키를 붙여넣어 주세요. 다른 키는 내 저장소를 모두 바꿀 수 있어서 받지 않습니다.');
     else if (s.keep === 'device' && s.passText.length < 10) return fail('비밀번호를 10자 이상으로 정해 주세요.');
     try { await connect(key); if (!unlock) { if (s.keep === 'device') await vault.put(key, s.passText); else { vault.drop(); me.on(false); } } } catch (e) { return fail(say(e)); }
-    this.setState((x) => ({ linked: true, linking: false, busy: false, keyText: '', passText: '', stored: vault.has(), gateNote: '', ready: x.linked ? x.ready + 1 : x.ready })); if (!s.linked) scrollTo({ top: 0, behavior: 'instant' }); this.arrive();
+    this.setState((x) => ({ linked: true, linking: false, busy: false, keyText: '', passText: '', stored: vault.has(), gateNote: '', ready: x.linked ? x.ready + 1 : x.ready })); if (!s.linked) scrollTo({ top: 0, behavior: 'instant' }); this.arrive(); this.follow();
   }
   arrive = () => { this.seeOwn(); return this.seeCats(); };
   seeCats = () => readCategories().then((list) => { if (list) this.setState((s) => ({ savedCats: list.map((c) => c.id), cats: [...list.map(suit), ...s.cats.filter((c) => !list.some((x) => x.id === c.id) && !s.savedCats.includes(c.id))] })); }).catch(() => {});
@@ -504,7 +568,7 @@ export class Writer extends Component {
     let again = false; addEventListener('beforeunload', (e) => { this.store(); if (!again && (this.saving || this.dirty)) e.preventDefault(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) this.store(); });
     // '뒤로'를 누르면 브라우저가 떠날 때의 화면을 키까지 그대로 되살립니다. 새로 열어서 다시 연결하게 합니다.
     addEventListener('pageshow', (e) => { if (e.persisted) { again = true; location.reload(); } });
-    this.loadDrafts(); listPosts(BASE).then(this.seePosts).catch(() => {}); if (PRACTICE) me.on(true); if (PRACTICE) connect(SITE.practice).then(this.arrive, (e) => this.tell('연습용 저장소가 꺼져 있습니다. ' + say(e))); this.componentDidUpdate();
+    this.first = Promise.all([this.loadDrafts(), listPosts(BASE).then((list) => { this.listed = true; this.seePosts(list); }).catch(() => {})]); if (PRACTICE) me.on(true); if (PRACTICE) connect(SITE.practice).then(() => { this.arrive(); this.follow(); }, (e) => this.tell('연습용 저장소가 꺼져 있습니다. ' + say(e))); this.componentDidUpdate();
   }
   componentDidUpdate() {
     const s = this.state; document.title = s.linked && !s.alone && s.title.trim() ? s.title : '글쓰기 | ' + SITE.name;
@@ -638,7 +702,7 @@ export class Writer extends Component {
     return o;
   }
   look() {
-    const s = this.state, cat = s.cats.find((c) => c.id === s.cat) ?? s.cats[0], write = s.mode === 'write', phone = s.mode === 'phone', doc = this.doc(s), { auto, slug, eng, kor, desc, day } = doc;
+    const s = this.state, asks = s.want && { ...s.want, title: s.posts.find((p) => p.slug === s.want.slug)?.title }, cat = s.cats.find((c) => c.id === s.cat) ?? s.cats[0], write = s.mode === 'write', phone = s.mode === 'phone', doc = this.doc(s), { auto, slug, eng, kor, desc, day } = doc;
     this.ground = cat.ground; this.notes = s.blocks.filter((b) => b.type === 'foot' && filled(b) !== 'empty').map((b) => b.id);
     const all = s.blocks.map((b) => words(b)).join('\n'), plain = all.replace(/[*=`|]{2}|`|\[\[|\]\]/g, ''), prose = s.blocks.filter((b) => !['code', 'diff', 'term'].includes(b.type)).map((b) => bare(words(b))).join('').replace(/\s/g, '');
     const found = [...new Set([...s.known, ...KNOWN])].filter((k) => !s.tags.includes(k) && plain.replace(/\s/g, '').includes(k.replace(/\s/g, ''))).slice(0, 4);
@@ -682,7 +746,7 @@ export class Writer extends Component {
     const m = s.maker, near2 = m && s.cats.find((c) => c.id !== m.id && c.label.trim().toLowerCase() === m.label.trim().toLowerCase()), draw = (o) => this.setState((x) => (x.maker ? { maker: { ...x.maker, note: '', sure: false, ...o } } : {}));
     const enter = (e) => (e.key === 'Enter' || e.key === ',') && !(e.isComposing || e.nativeEvent?.isComposing || e.keyCode === 229);
     return {
-      full: s.linked, readyMin: s.linked ? '0' : 'calc(100vh - 90px)', locked: !s.linked, unlocked: s.linked, notice: s.notice, hush: () => this.setState({ notice: '' }), writing: write, viewing: !write, rawMode: s.mode === 'raw', showBlocks: s.mode !== 'raw', savedLabel: s.saved,
+      full: s.linked, readyMin: s.linked ? '0' : 'calc(100vh - 90px)', locked: !s.linked, unlocked: s.linked, notice: s.notice, offer: s.offer?.notice === s.notice ? s.offer : null, bye: this.byeView(s), hush: () => this.setState({ notice: '' }), writing: write, viewing: !write, rawMode: s.mode === 'raw', showBlocks: s.mode !== 'raw', savedLabel: s.saved,
       frame: 'container-type: inline-size; ' + (phone ? 'box-sizing: border-box; width: 398px; max-width: calc(100% - 24px); margin: 8px auto 24px; border: 4px solid var(--ink); border-radius: 44px; overflow: hidden' : ''), edge: phone ? '20px' : 'var(--edge)', paper: '860px',
       draftCount: this.list(s).length || '', showDrafts: s.drafts, draftsOpen: s.drafts ? 'true' : 'false', draftsBg: s.drafts ? 'var(--ink)' : 'var(--chip)', draftsInk: s.drafts ? 'var(--bg)' : 'var(--ink)', toggleDrafts: () => this.setState({ drafts: !s.drafts, forms: false }),
       drafts: this.list(s), newPost: () => this.open(blank(s.cats)),
@@ -727,14 +791,14 @@ export class Writer extends Component {
       checks, checkTitle: looks ? '확인할 것이 ' + looks + '개 있습니다' : '찾은 문제가 없습니다', blocked: stop ? 'true' : 'false', sendBg: stop ? 'var(--bg)' : 'var(--ink)', sendInk: stop ? 'var(--sub)' : 'var(--bg)', sendLabel: need.length ? '빠진 것을 채우면 ' + (s.alone ? '저장할' : '올릴') + ' 수 있습니다' : secret.length ? '접속 키를 지우면 올릴 수 있습니다' : stop ? '빨간 칸을 해결하면 ' + (s.alone ? '저장할' : '올릴') + ' 수 있습니다' : s.alone ? (s.origin && !moved ? '고친 글 저장하기' : '나만 보게 저장하기') : s.origin && !moved ? '고친 글 올리기' : '블로그에 올리기', send: () => { if (!stop) this.publish(); },
       goLabel: s.alone ? '저장하기' : '올리기', goesTo: s.alone ? '저장하면 "내 글"에 나옵니다. 홈, 검색, 카테고리에는 나오지 않습니다.' : '올리면 홈, ' + cat.label + (s.tags.length ? ', 키워드 ' + s.tags.length + '개' : '') + ', 검색, 목차에 자동으로 추가됩니다.',
       sent: s.sent, linking: s.linking || !s.linked, notSent: s.linked && !s.sent && !s.linking,
-      linkTitle: s.linked ? '키를 바꿉니다' : '블로그 주인만 글을 쓸 수 있습니다', linkText: s.linked ? '새 키를 넣으면 그다음부터 새 키로 올립니다.' : '연결하기 전에는 누가 이 주소를 열어도 이 화면만 보입니다.', linkGo: s.linked ? '새 키로 연결하기' : '연결하고 글쓰기', again: () => { this.setState({ sent: false, linking: false }); scrollTo({ top: 0, behavior: 'instant' }); }, job: s.job, catText: cat.label, retry: () => this.publish(), seeAlone: () => { this.setState({ mode: 'view', sent: false, sel: null }); scrollTo({ top: 0, behavior: 'instant' }); }, postHref: BASE + 'posts/' + encodeURIComponent(s.job?.slug ?? slug) + '/', keyText: s.keyText, passText: s.passText, stored: s.stored, busy: s.busy, gateNote: s.gateNote, typeKey: (e) => this.setState({ keyText: e.target.value }), typePass: (e) => this.setState({ passText: e.target.value }), link: (e) => { e.preventDefault(); this.join(); }, forget: () => { vault.drop(); me.off(); this.setState({ stored: false, keep: 'device', passText: '', gateNote: '이 기기에 저장한 키를 지웠습니다.' }); }, keep: s.keep, keyPage: KEYPAGE,
+      linkTitle: s.linked ? '키를 바꿉니다' : asks ? (asks.how === 'drop' ? '글을 삭제하려면 연결해 주세요' : '글을 수정하려면 연결해 주세요') : '블로그 주인만 글을 쓸 수 있습니다', linkText: s.linked ? '새 키를 넣으면 그다음부터 새 키로 올립니다.' : asks ? `${asks.title ? `"${asks.title}" 글입니다. ` : ''}${s.stored ? '이 기기에 정해 둔 비밀번호를' : 'GitHub에서 만든 키를'} 넣으면 바로 이어집니다.${asks.how === 'drop' ? ' 삭제하기 전에 한 번 더 물어봅니다.' : ''}` : '연결하기 전에는 누가 이 주소를 열어도 이 화면만 보입니다.', linkGo: s.linked ? '새 키로 연결하기' : asks ? '연결하고 이어서 하기' : '연결하고 글쓰기', again: () => { this.setState({ sent: false, linking: false }); scrollTo({ top: 0, behavior: 'instant' }); }, job: s.job, catText: cat.label, retry: () => this.publish(), seeAlone: () => { this.setState({ mode: 'view', sent: false, sel: null }); scrollTo({ top: 0, behavior: 'instant' }); }, postHref: BASE + 'posts/' + encodeURIComponent(s.job?.slug ?? slug) + '/', keyText: s.keyText, passText: s.passText, stored: s.stored, busy: s.busy, gateNote: s.gateNote, typeKey: (e) => this.setState({ keyText: e.target.value }), typePass: (e) => this.setState({ passText: e.target.value }), link: (e) => { e.preventDefault(); this.join(); }, forget: () => { vault.drop(); me.off(); this.setState({ stored: false, keep: 'device', passText: '', gateNote: '이 기기에 저장한 키를 지웠습니다.' }); }, keep: s.keep, keyPage: KEYPAGE,
       linkSteps: [{ n: 1, t: 'GitHub에서 키를 만듭니다', d: '이름과 권한이 채워진 화면이 열립니다. Only select repositories에서 ' + SITE.repo + ' 저장소를 고르고 만듭니다. "나만 보기"도 쓰려면 먼저 GitHub에 ' + SITE.hidden + ' 저장소를 비공개(Private)로 만들어 두고, 여기서 함께 고릅니다.', go: true }, { n: 2, t: '만든 키를 여기에 붙여넣습니다', d: '키는 블로그 코드나 글에 들어가지 않습니다.', go: false }, { n: 3, t: '글쓰기 화면이 열립니다', d: '키의 사용 기간이 끝나면 새 키로 다시 연결합니다.', go: false }],
       keeps: [['tab', '기억하지 않기'], ['device', '이 기기에서 기억하기']].map(([k, n]) => ({ name: n, on: s.keep === k, pick: () => this.setState({ keep: k }) })), pickCover: (files) => this.photos(files, ([url]) => this.change(() => ({ cover: url }))),
     };
   }
   render() {
     const v = this.look();
-    return (<>{v.shelfOn && <Shelf {...v} />}{v.maker && <Maker maker={v.maker} />}<div id="top" class="wr">
+    return (<>{v.shelfOn && <Shelf {...v} />}{v.maker && <Maker maker={v.maker} />}{v.bye && <Bye bye={v.bye} />}<div id="top" class="wr">
       {v.full && (<>
         <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 16px var(--edge)">
           <Logo />
@@ -945,7 +1009,7 @@ export class Writer extends Component {
           </main>
         </div>
         <div role="toolbar" aria-label="글쓰기 도구" style="position: sticky; bottom: 14px; z-index: 6; display: flex; justify-content: center; padding: 14px 12px; flex-direction: column; align-items: center; gap: 10px">
-          {v.notice && <div role="alert" style="display: flex; align-items: center; gap: 6px; max-width: min(100%, 720px); box-sizing: border-box; padding: 6px 6px 6px 22px; border-radius: 28px; background: #eedb58; color: #1d1d1f; font-size: 17px; font-weight: 700; line-height: 1.45"><span>{v.notice}</span><button type="button" onClick={v.hush} style="flex: none; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--solid); color: #ffffff; font-size: 16px; font-weight: 700">확인</button></div>}
+          {v.notice && <div role="alert" style="display: flex; align-items: center; gap: 6px; max-width: min(100%, 720px); box-sizing: border-box; padding: 6px 6px 6px 22px; border-radius: 28px; background: #eedb58; color: #1d1d1f; font-size: 17px; font-weight: 700; line-height: 1.45"><span>{v.notice}</span>{v.offer && <button type="button" onClick={v.offer.go} style="flex: none; min-height: 44px; margin-left: auto; padding: 4px 18px; border: 0; border-radius: 22px; background: #ffffff; color: #1d1d1f; font-size: 16px; font-weight: 700; line-height: 1.3">{v.offer.label}</button>}<button type="button" onClick={v.hush} style="flex: none; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--solid); color: #ffffff; font-size: 16px; font-weight: 700">확인</button></div>}
           <div style={`display: flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 6px; border-radius: 34px; background: var(--solid); color: #ffffff; border: 2px solid var(--barline)`}>
             <button type="button" onClick={v.openMenu} aria-label="형식 넣기" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; min-width: 48px; padding: 0 12px; border: 0; border-radius: 25px; background: transparent; color: inherit; font-size: 17px; font-weight: 700"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg><span class="wide">넣기</span></button>
             <button type="button" onClick={v.undo} aria-label="되돌리기" style={`display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; min-width: 48px; padding: 0 12px; border: 0; border-radius: 25px; background: transparent; color: ${v.undoInk}; font-size: 17px; font-weight: 700`}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5L3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3" /></svg><span class="wide">되돌리기</span></button>

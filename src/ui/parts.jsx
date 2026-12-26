@@ -12,12 +12,16 @@ export const ICON = { find: 'M10.500 3.500a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5
 const flipDark = () => { const root = document.documentElement, on = root.dataset.dark !== 'on'; root.dataset.dark = on ? 'on' : 'off'; try { localStorage.setItem('foret-dark', on ? 'on' : 'off'); } catch { /* 이번에만 바뀝니다 */ } dispatchEvent(new Event('foret-dark')); };
 export const Moon = ({ size = 54 }) => <button type="button" class="moon" onClick={flipDark} aria-label="밝은 화면과 어두운 화면 바꾸기" style={`width: ${size}px; height: ${size}px; border-radius: ${size / 2}px`}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.2A8.7 8.7 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.7 9.7 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z" /></svg></button>;
 
-// 글쓰기로 가는 버튼. 이 기기에서 키로 연결한 적이 있을 때만 나타나고, 다른 사람이 받는 페이지에는 들어 있지 않습니다.
-export class Pen extends Component {
+// 나에게만 보이는 것. 이 기기에서 키로 연결한 적이 있을 때만 나타나고, 다른 사람이 받는 페이지에는 들어 있지 않습니다.
+class OnlyMe extends Component {
   look = () => { const on = me.has(); if (on !== !!this.state.on) this.setState({ on }); };
   componentDidMount() { this.look(); addEventListener('pageshow', this.look); addEventListener('storage', this.look); }
-  render(_, { on }) { return on ? <a class="pen" href={BASE + 'write/'}><Icon d="M4 20l1-5L16 4l4 4L9 19zM13.500 6.500l4 4" size={22} /><span>글쓰기</span></a> : null; }
+  render({ children }, { on }) { return on ? children : null; }
 }
+const PEN = 'M4 20l1-5L16 4l4 4L9 19zM13.500 6.500l4 4';
+export const Pen = () => <OnlyMe><a class="pen" href={BASE + 'write/'}><Icon d={PEN} size={22} /><span>글쓰기</span></a></OnlyMe>;
+// 올린 글을 고치거나 삭제하러 가는 단추. 여기서 바로 바뀌는 것은 없고, 글쓰기 화면에서 키로 연결한 다음에 이어집니다.
+export const Mine = ({ slug }) => <OnlyMe><span class="mine">{[['edit', '수정하기', PEN], ['drop', '삭제하기', 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13']].map(([k, name, d]) => <a key={k} href={`${BASE}write/?${k}=${encodeURIComponent(slug)}`}><Icon d={d} size={20} />{name}</a>)}</span></OnlyMe>;
 
 export const Logo = () => <a class="logo" href={BASE}>{dust('logo') && <img src={dust('logo')} alt="" />}<span>{SITE.name}</span></a>;
 
