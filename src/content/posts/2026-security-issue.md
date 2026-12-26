@@ -1,5 +1,6 @@
 ---
 title: "2026년 사이버보안 전망"
+search: "2026년 사이버보안 전망 정리 (KISA Insight)"
 description: "2026년 사이버보안 전망을 KISA Insight를 바탕으로 정리했습니다."
 date: "2026-01-04T12:00:00+09:00"
 category: "issue"

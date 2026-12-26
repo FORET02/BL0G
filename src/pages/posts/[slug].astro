@@ -9,19 +9,20 @@ export async function getStaticPaths() {
   const posts = await allPosts(), card = (p) => p && { ...brief(p), ground: p.cat.ground, img: p.cat.img };
   return posts.map((p, i) => {
     const prev = posts[i + 1], next = posts[i - 1], alike = posts.filter((x) => x !== p && x !== prev && x !== next).map((x) => [x.tags.filter((t) => p.tags.includes(t)).length, x]).filter(([n]) => n).sort((a, b) => b[0] - a[0])[0]?.[1];
-    return { params: { slug: p.slug }, props: { at: p.at, slug: p.slug, title: p.title, desc: p.desc, date: p.date, cat: p.cat, tags: p.tags, cover: p.cover, shot: p.shot, blocks: p.blocks, toc: p.toc, prev: card(prev), next: card(next), alike: card(alike) } };
+    return { params: { slug: p.slug }, props: { at: p.at, search: p.search, slug: p.slug, title: p.title, desc: p.desc, date: p.date, cat: p.cat, tags: p.tags, cover: p.cover, shot: p.shot, blocks: p.blocks, toc: p.toc, prev: card(prev), next: card(next), alike: card(alike) } };
   });
 }
-const { at, ...props } = Astro.props;
+// search는 검색 결과와 브라우저 탭에만 쓰는 제목입니다. 비어 있으면 글 제목을 씁니다.
+const { at, search, ...props } = Astro.props;
 // 검색 로봇에게 글의 제목, 날짜, 키워드를 알려 줍니다. 화면에는 보이지 않습니다.
 const link = (path) => new URL(path, Astro.site).href, url = link(Astro.url.pathname);
 const facts = {
-  '@context': 'https://schema.org', '@type': 'BlogPosting', headline: props.title, description: props.desc || undefined, image: props.cover ? [link(props.cover)] : undefined,
+  '@context': 'https://schema.org', '@type': 'BlogPosting', headline: props.title, alternativeHeadline: search || undefined, description: props.desc || undefined, image: props.cover ? [link(props.cover)] : undefined,
   datePublished: at, inLanguage: 'ko', url, mainEntityOfPage: url, articleSection: props.cat.label, keywords: props.tags.length ? props.tags : undefined,
   author: { '@type': 'Person', name: SITE.who, url: 'https://github.com/' + SITE.owner }, isPartOf: { '@type': 'Blog', name: SITE.name, url: link(import.meta.env.BASE_URL) }
 };
 ---
-<Base title={`${props.title} | ${SITE.name}`} name={props.title} facts={facts} description={props.desc} image={props.cover} frame={'https://www.youtube-nocookie.com' + (SITE.comments.repoId ? ' https://giscus.app' : '')}>
+<Base title={`${search || props.title} | ${SITE.name}`} name={props.title} facts={facts} description={props.desc} image={props.cover} frame={'https://www.youtube-nocookie.com' + (SITE.comments.repoId ? ' https://giscus.app' : '')}>
 <div id="app" set:html={renderToString(h(Post, props))} />
 <script id="data" type="application/json" set:html={pack(props)} />
 <script src="../../scripts/post.js"></script>

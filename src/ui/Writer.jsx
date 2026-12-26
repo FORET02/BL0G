@@ -314,7 +314,7 @@ const mapText = (b, fn) => { const n = { ...b }; for (const k of ['v', 'title', 
 const nameCat = (label, cats) => { const base = TERMS[label] ?? (label.normalize('NFC').toLowerCase().replace(/[^\w가-힣]+/g, '-').replace(/^-|-$/g, '') || 'category'); let id = base, n = 2; while (cats.some((c) => c.id === id)) id = base + '-' + n++; return id; };
 // 저장소에 적는 모양. 화면에서만 쓰는 값은 뺍니다.
 const plain = (c) => ({ id: c.id, label: c.label, look: c.look, ...(c.pic ? { pic: c.pic } : {}), ...(c.pic && c.fill ? { fill: true } : {}) });
-const blank = (cats) => ({ cat: cats[0].id, title: '', tags: [], blocks: [born({ type: 'text', v: '' })], slug: null, desc: null, cover: null, dust: null, alone: false, origin: null });
+const blank = (cats) => ({ cat: cats[0].id, title: '', search: '', tags: [], blocks: [born({ type: 'text', v: '' })], slug: null, desc: null, cover: null, dust: null, alone: false, origin: null });
 const when = (at) => { const d = new Date(at); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const typed = (blob, ext) => new Blob([blob], { type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) });
 
@@ -328,7 +328,7 @@ export class Writer extends Component {
   }
   // 대표로 고른 사진을 글에서 빼면 대표에서도 뺍니다. 지운 사진이 몰래 올라가지 않게 합니다.
   uncover(s, o) { return o.blocks && !('cover' in o) && s.cover && s.cover !== 'dust' && used(s.blocks).includes(s.cover) && !used(o.blocks).includes(s.cover) ? { ...o, cover: null } : o; }
-  snap(s) { return [...s.past.slice(-199), { blocks: s.blocks, title: s.title, tags: s.tags, cat: s.cat, cats: s.cats, slug: s.slug, desc: s.desc, cover: s.cover, dust: s.dust }]; }
+  snap(s) { return [...s.past.slice(-199), { blocks: s.blocks, title: s.title, search: s.search, tags: s.tags, cat: s.cat, cats: s.cats, slug: s.slug, desc: s.desc, cover: s.cover, dust: s.dust }]; }
   // 바꾸기 전 상태를 남겨 두고 바꿉니다. 같은 칸을 이어서 칠 때는 한 번만 남기고, 잠깐 쉬었다가 치면 새로 남깁니다.
   change(fn, typing = '') { const now = Date.now(), run = now - (this.typedAt ?? 0) < 1500 && now - (this.runAt ?? 0) < 5000; this.typedAt = now; if (!run || typing !== this.state.typing) this.runAt = now; this.setState((s) => ({ ...this.uncover(s, fn(s)), past: run && typing && typing === s.typing ? s.past : this.snap(s), typing, sent: false, linking: false, ...(s.offer ? { offer: null, notice: s.offer.notice === s.notice ? '' : s.notice } : {}) })); }
   edit(id, patch, typing = '') { this.change((s) => ({ blocks: s.blocks.map((b) => (b.id === id ? { ...b, ...(typeof patch === 'function' ? patch(b) : patch) } : b)) }), typing); }
@@ -378,7 +378,7 @@ export class Writer extends Component {
       if (!s.title.trim() && !s.blocks.some((b) => filled(b) !== 'empty')) { await this.toss(s.draft); return this.setState((x) => (x.draft === s.draft ? { saved: '' } : {})); }
       let lost = false; for (const u of urls) { const p = store.get(u); if (p.id) continue; const id = 'pic:' + crypto.randomUUID(); try { await drafts.put({ id, at: Date.now(), blob: p.blob, ext: p.ext, name: p.name, path: p.path }); p.id = id; } catch { lost = true; } }
       const to = (u) => (store.has(u) ? store.get(u).id ?? '' : u), blocks = swap(s.blocks, to).map((b) => mapText(b, no)), hid = JSON.stringify(blocks) !== JSON.stringify(swap(s.blocks, to)) || no(s.title) !== s.title;
-      const rec = { id: s.draft, at: Date.now(), title: no(s.title), tags: s.tags.map(no), cat: s.cat, look: cat && !s.savedCats.includes(cat.id) ? plain(cat) : null, blocks, slug: s.slug, desc: no(s.desc), cover: to(s.cover), dust: s.dust, alone: s.alone, origin: s.origin, pics: urls.map(to).filter(Boolean) };
+      const rec = { id: s.draft, at: Date.now(), title: no(s.title), search: no(s.search), tags: s.tags.map(no), cat: s.cat, look: cat && !s.savedCats.includes(cat.id) ? plain(cat) : null, blocks, slug: s.slug, desc: no(s.desc), cover: to(s.cover), dust: s.dust, alone: s.alone, origin: s.origin, pics: urls.map(to).filter(Boolean) };
       await drafts.put(rec); this.setState((x) => ({ stash: [rec, ...x.stash.filter((d) => d.id !== rec.id)], saved: x.draft !== rec.id ? x.saved : lost ? '글만 저장됨, 사진은 저장하지 못했습니다' : hid ? '접속 키만 빼고 이 기기에 저장됨' : '이 기기에 저장됨' }));
     } catch { this.dirty = true; this.setState({ saved: '이 기기에 저장하지 못했습니다' }); }
   };
@@ -402,14 +402,14 @@ export class Writer extends Component {
   open(doc, draft = crypto.randomUUID(), look = null) {
     this.store(); // 지금 쓰던 글을 먼저 저장하고 다른 글을 엽니다
     this.fake = null; if (!doc.at) this.claim(draft); const blocks = (doc.blocks.length ? doc.blocks : [{ type: 'text', v: '' }]).map(born), fresh = blocks.length === 1 && filled(blocks[0]) === 'empty';
-    this.setState((s) => { const cats = look && !s.cats.some((c) => c.id === look.id) ? [...s.cats, suit(look)] : s.cats; return { cats, cat: cats.some((c) => c.id === doc.cat) ? doc.cat : cats[0].id, title: doc.title, tags: doc.tags, blocks, slug: doc.slug, desc: doc.desc, cover: doc.cover, dust: photo(doc.dust) ? doc.dust : null, alone: !!doc.alone, origin: doc.origin ?? null, hue: null, draft, sel: fresh ? blocks[0].id : null, menu: null, past: [], typing: '', drafts: false, forms: false, mode: 'write', sent: false, linking: false, hiding: null, tagText: '', maker: null, saved: '', sure: '', notice: '', job: null }; });
+    this.setState((s) => { const cats = look && !s.cats.some((c) => c.id === look.id) ? [...s.cats, suit(look)] : s.cats; return { cats, cat: cats.some((c) => c.id === doc.cat) ? doc.cat : cats[0].id, title: doc.title, search: doc.search ?? '', tags: doc.tags, blocks, slug: doc.slug, desc: doc.desc, cover: doc.cover, dust: photo(doc.dust) ? doc.dust : null, alone: !!doc.alone, origin: doc.origin ?? null, hue: null, draft, sel: fresh ? blocks[0].id : null, menu: null, past: [], typing: '', drafts: false, forms: false, mode: 'write', sent: false, linking: false, hiding: null, tagText: '', maker: null, saved: '', sure: '', notice: '', job: null }; });
     scrollTo({ top: 0, behavior: 'instant' });
   }
   // 글 파일을 통째로 붙여넣으면 제목과 키워드까지 채웁니다
   pasteFile(top, rest) {
     const own = (u) => (/^\.\/(images|files)\//.test(u) ? '' : u), had = this.state.title.trim() || this.state.blocks.some((b) => filled(b) !== 'empty');
     const tags = [].concat(top.keywords ?? (typeof top.tags === 'string' ? top.tags.replace(/^\[|\]$/g, '').split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean) : top.tags) ?? []).map(String);
-    this.change((s) => ({ title: String(top.title), tags, cat: s.cats.some((c) => c.id === top.category) ? top.category : s.cat, desc: top.description == null ? null : String(top.description), blocks: swap(fromMd(rest), own).map((b) => born(b.pics ? { ...b, pics: b.pics.filter(Boolean) } : b)), sel: null, menu: null }));
+    this.change((s) => ({ title: String(top.title), search: String(top.search ?? ''), tags, cat: s.cats.some((c) => c.id === top.category) ? top.category : s.cat, desc: top.description == null ? null : String(top.description), blocks: swap(fromMd(rest), own).map((b) => born(b.pics ? { ...b, pics: b.pics.filter(Boolean) } : b)), sel: null, menu: null }));
     if (had) this.tell('붙여넣은 글 파일로 제목과 본문을 바꿨습니다. 쓰던 글은 "되돌리기"를 누르면 다시 나옵니다.');
   }
 
@@ -423,7 +423,7 @@ export class Writer extends Component {
       const to = (u) => map.get(u) ?? u, files = used([...blocks, { type: 'img', src: h.image }]).filter((u) => u.startsWith('./')).map((u) => u.slice(2));
       if (!this.state.cats.some((c) => c.id === h.category)) await this.arrive(); const look = alone ? this.state.own.find((p) => p.slug === slug)?.look : null;
       // 저절로 채운 소개와 대표 사진은 다시 저절로 채워지게 둡니다. 본문에서 지운 문장이나 사진이 소개와 표지에 남지 않게 합니다.
-      this.open({ cat: h.category, title: String(h.title ?? ''), tags: [].concat(h.keywords ?? []).map(String), blocks: swap(blocks, to), slug, desc: h.description === this.doc({ ...this.state, blocks }).auto ? null : String(h.description ?? ''), cover: dust ? (first ? 'dust' : null) : !h.image || h.image === first ? null : to(h.image), dust: dust ?? ((!alone && this.state.posts.find((p) => p.slug === slug)?.dust) || null), alone, origin: { slug, date: h.date, files, sha: f.sha, alone } }, undefined, look); if (mode !== 'write') this.setState({ mode, sel: null }); return true;
+      this.open({ cat: h.category, title: String(h.title ?? ''), search: String(h.search ?? ''), tags: [].concat(h.keywords ?? []).map(String), blocks: swap(blocks, to), slug, desc: h.description === this.doc({ ...this.state, blocks }).auto ? null : String(h.description ?? ''), cover: dust ? (first ? 'dust' : null) : !h.image || h.image === first ? null : to(h.image), dust: dust ?? ((!alone && this.state.posts.find((p) => p.slug === slug)?.dust) || null), alone, origin: { slug, date: h.date, files, sha: f.sha, alone } }, undefined, look); if (mode !== 'write') this.setState({ mode, sel: null }); return true;
     } catch (e) { this.trouble(e); } finally { this.busy = false; }
   }
   // 글 화면에서 누르고 온 일을 이어서 합니다. 키로 연결한 다음에, 블로그에 있는 글일 때만 합니다. 삭제는 여기서 하지 않고 한 번 더 묻습니다.
@@ -520,7 +520,7 @@ export class Writer extends Component {
     // 저장소를 옮기면서 사진 번호가 바뀌었으면, 예전 번호를 기억하고 있던 사진은 다음에 새 이름을 받게 합니다.
     for (const [u, p] of store) if (p.path?.startsWith(`images/${slug}-`) && map.get(u) !== './' + p.path) p.path = undefined;
     if (!alone) this.gone?.delete(slug); this.saving = false;
-    const same = (x) => x.draft === s.draft && x.blocks === s.blocks && x.title === s.title && x.tags === s.tags && x.cat === s.cat && x.desc === s.desc && x.cover === s.cover && (x.dust ?? d.dust) === d.dust && x.alone === alone, origin = { slug, date: d.date, files: now, sha: sent.own, alone };
+    const same = (x) => x.draft === s.draft && x.blocks === s.blocks && x.title === s.title && x.search === s.search && x.tags === s.tags && x.cat === s.cat && x.desc === s.desc && x.cover === s.cover && (x.dust ?? d.dust) === d.dust && x.alone === alone, origin = { slug, date: d.date, files: now, sha: sent.own, alone };
     const done = same(this.state); if (done) { clearTimeout(this.timer); this.dirty = false; await this.toss(s.draft); }
     const line = { slug, title: s.title, date: d.day.replaceAll('-', '.'), cat: cat.id, tags: s.tags, dust: d.dust }, put = (l) => [line, ...l.filter((p) => p.slug !== slug)];
     // 저절로 고른 우주먼지는 올린 뒤에도 그대로 둡니다. 고친 것으로 보지 않게 미리 맞춰 둡니다.
@@ -572,7 +572,7 @@ export class Writer extends Component {
   }
   componentDidUpdate() {
     const s = this.state; document.title = s.linked && !s.alone && s.title.trim() ? s.title : '글쓰기 | ' + SITE.name;
-    const now = [s.draft, s.blocks, s.title, s.tags, s.cat, s.slug, s.desc, s.cover, s.dust, s.alone], was = this.was; this.was = now;
+    const now = [s.draft, s.blocks, s.title, s.tags, s.cat, s.slug, s.desc, s.cover, s.dust, s.alone, s.search], was = this.was; this.was = now;
     if (was && was[0] === now[0] && now.some((v, i) => v !== was[i])) { this.dirty = true; clearTimeout(this.timer); this.timer = setTimeout(this.store, 700); }
     if ((this.seen ?? 0) !== s.focus) {
       this.seen = s.focus; const box = document.querySelector('.wr .edit'), f = s.menu ? document.querySelector('.wr .find') : box?.querySelector('textarea.body') ?? box?.querySelector('textarea, input[type=text]'), n = this.at ?? f?.value.length; this.at = undefined;
@@ -625,9 +625,9 @@ export class Writer extends Component {
     const desc = s.desc ?? auto, cover = s.cover ?? s.blocks.find((b) => b.type === 'img' && b.src)?.src ?? 'dust', cat = s.cats.find((c) => c.id === s.cat) ?? s.cats[0];
     // 사진이 없는 글에는 고른 우주먼지를, 고르지 않았으면 카테고리 색에 맞고 다른 글에 없는 것을 씁니다.
     const dust = s.dust ?? autoPhoto(cat.look, s.draft, [...s.posts, ...s.own].filter((p) => p.slug !== s.origin?.slug).map((p) => p.dust)), shot = cover === 'dust' ? (dust ? 'dust' : '') : used(s.blocks.filter((b) => b.type !== 'file')).includes(cover) ? '' : 'own';
-    return { date, day, eng, kor, slug, auto, desc, cover, dust, shot, seen: [s.title, desc, slug, cat.label, ...s.tags, ...s.blocks.map(every)].join('\n'), file: () => {
+    return { date, day, eng, kor, slug, auto, desc, cover, dust, shot, seen: [s.title, s.search, desc, slug, cat.label, ...s.tags, ...s.blocks.map(every)].join('\n'), file: () => {
       const blocks = s.blocks.filter((b) => filled(b) !== 'empty').map(trim), pic = cover === 'dust' ? '' : cover, map = names([...blocks, { type: 'img', src: pic }], slug.trim(), !s.origin || !!s.origin.alone !== s.alone ? [] : s.origin.files), to = (u) => map.get(u) ?? u;
-      return { map, text: head({ title: s.title.trim(), description: desc.trim(), date, category: cat.id, keywords: s.tags, image: cover === 'dust' ? dust && 'dust:' + dust : to(pic) }) + '\n' + swap(blocks, to).map(toMd).join('\n\n') + '\n' };
+      return { map, text: head({ title: s.title.trim(), search: s.search.trim(), description: desc.trim(), date, category: cat.id, keywords: s.tags, image: cover === 'dust' ? dust && 'dust:' + dust : to(pic) }) + '\n' + swap(blocks, to).map(toMd).join('\n\n') + '\n' };
     } };
   }
   block(b, i, s) {
@@ -712,7 +712,7 @@ export class Writer extends Component {
     const need = [!s.title.trim() && '제목', !s.alone && !s.tags.length && '키워드', !s.alone && !desc.trim() && '짧은 소개', !slug.trim() && '글 주소', !s.blocks.some((b) => filled(b) === 'full') && '본문'].filter(Boolean);
     const GOOD = 'M4 12.500l5.500 5.500L20 6.500', LOOK = 'M12 5v9M12 19h.01', check = (state, name, text, act, go) => ({ name, text, act, go: go ?? (() => {}), bg: state === 'ok' ? 'var(--bg)' : state === 'stop' ? '#f6b9b1' : '#eedb58', ink: state === 'ok' ? 'inherit' : '#1d1d1f', dot: state === 'ok' ? '#a3d3ae' : '#1d1d1f', dotInk: state === 'ok' ? '#1d1d1f' : '#ffffff', icon: state === 'ok' ? GOOD : LOOK, state });
     const jump = (b) => () => this.setState((x) => ({ sel: b.id, mode: 'write', focus: x.focus + 1 }));
-    const swap = (re) => () => this.change((x) => ({ blocks: x.blocks.map((b) => { const f = (t) => (typeof t === 'string' ? re(t) : t); const n = { ...b }; ['v', 'title', 'from', 'cap', 'url', 'alt', 'file', 'meta'].forEach((k) => { if (k in n) n[k] = f(n[k]); }); if (n.rows) n.rows = n.rows.map((r) => r.map(f)); return n; }), title: re(x.title), tags: [...new Set(x.tags.map(re))], desc: x.desc === null ? null : re(x.desc) }));
+    const swap = (re) => () => this.change((x) => ({ blocks: x.blocks.map((b) => { const f = (t) => (typeof t === 'string' ? re(t) : t); const n = { ...b }; ['v', 'title', 'from', 'cap', 'url', 'alt', 'file', 'meta'].forEach((k) => { if (k in n) n[k] = f(n[k]); }); if (n.rows) n.rows = n.rows.map((r) => r.map(f)); return n; }), title: re(x.title), search: re(x.search), tags: [...new Set(x.tags.map(re))], desc: x.desc === null ? null : re(x.desc) }));
     const passAt = s.blocks.find((b) => (every(b).match(PASS) ?? []).length);
     const lost = s.blocks.find((b) => b.type === 'file' && /^\.\//.test(b.url) && !(s.origin?.files ?? []).includes(b.url.slice(2)));
     const checks = [
@@ -786,7 +786,7 @@ export class Writer extends Component {
       modes: [['view', '미리 보기', 'M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', 'always'], ['phone', '휴대폰', 'M7 3h10v18H7zM11 18h2', 'wide'], ['raw', '글 파일', 'M6 3h8l4 4v14H6zM9 12h6M9 16h6', 'wide']].map(([k, n, icon, cls]) => ({ name: n, icon, cls, on: s.mode === k ? 'true' : 'false', bg: s.mode === k ? '#ffffff' : 'transparent', ink: s.mode === k ? '#1d1d1f' : '#ffffff', pick: () => this.setState({ mode: s.mode === k ? 'write' : k, sel: null, menu: null }) })),
       raw, fileName: slug + '.md', copyRawLabel: s.copied || '복사', copyRaw: async () => { const ok = await copyText(raw); this.setState({ copied: ok ? '복사했습니다' : '복사가 막혀 있습니다' }); setTimeout(() => this.setState({ copied: '' }), 1800); },
       slug, typeSlug: (e) => { const v = cut(e.target.value.normalize('NFC').replace(/[^\w가-힣ㄱ-ㅎㅏ-ㅣ]+/g, '-'), 120); if (v !== e.target.value) e.target.value = v; this.change(() => ({ slug: v }), 'slug'); }, slugLocked: !!s.origin, slugs: s.origin ? [] : [['짧은 영어로', eng], ['한글 제목 그대로', kor]].map(([n, v]) => ({ name: n, on: slug === v ? 'true' : 'false', bg: slug === v ? 'var(--ink)' : 'var(--bg)', ink: slug === v ? 'var(--bg)' : 'var(--ink)', pick: () => this.change(() => ({ slug: v })) })),
-      desc, descFrom: s.desc === null ? '첫 문단에서 가져옴' : desc.length + '자', typeDesc: (e) => { const v = e.target.value; this.change(() => ({ desc: v }), 'desc'); }, covers,
+      desc, descFrom: s.desc === null ? '첫 문단에서 가져옴' : desc.length + '자', typeDesc: (e) => { const v = e.target.value; this.change(() => ({ desc: v }), 'desc'); }, search: s.search, typeSearch: (e) => { const v = e.target.value; this.change(() => ({ search: v }), 'search'); }, covers,
       facts: [{ k: s.alone ? '저장되는 곳' : '올라가는 곳', v: PRACTICE ? '이 컴퓨터의 연습용 ' + (s.alone ? '비공개 저장소' : '저장소') : SITE.owner + '/' + (s.alone ? SITE.hidden + ' 저장소 (비공개)' : SITE.repo + ' 저장소, 연결됨'), act: PRACTICE ? '' : '키 바꾸기', go: () => this.setState((y) => ({ linking: true, ready: y.ready + 1 })) }, { k: '날짜', v: day.replaceAll('-', '.') + (s.origin ? ' (처음 올린 날짜 그대로)' : '') }, { k: '읽는 시간', v: '약 ' + Math.max(1, Math.round(prose.length / 500)) + '분 (' + prose.length.toLocaleString('ko-KR') + '자)' }, { k: '목차', v: heads.length ? heads.join(', ') : '소제목을 넣으면 만들어집니다.' }],
       checks, checkTitle: looks ? '확인할 것이 ' + looks + '개 있습니다' : '찾은 문제가 없습니다', blocked: stop ? 'true' : 'false', sendBg: stop ? 'var(--bg)' : 'var(--ink)', sendInk: stop ? 'var(--sub)' : 'var(--bg)', sendLabel: need.length ? '빠진 것을 채우면 ' + (s.alone ? '저장할' : '올릴') + ' 수 있습니다' : secret.length ? '접속 키를 지우면 올릴 수 있습니다' : stop ? '빨간 칸을 해결하면 ' + (s.alone ? '저장할' : '올릴') + ' 수 있습니다' : s.alone ? (s.origin && !moved ? '고친 글 저장하기' : '나만 보게 저장하기') : s.origin && !moved ? '고친 글 올리기' : '블로그에 올리기', send: () => { if (!stop) this.publish(); },
       goLabel: s.alone ? '저장하기' : '올리기', goesTo: s.alone ? '저장하면 "내 글"에 나옵니다. 홈, 검색, 카테고리에는 나오지 않습니다.' : '올리면 홈, ' + cat.label + (s.tags.length ? ', 키워드 ' + s.tags.length + '개' : '') + ', 검색, 목차에 자동으로 추가됩니다.',
@@ -1044,6 +1044,9 @@ export class Writer extends Component {
               <label style="display: block"><span style="display: flex; justify-content: space-between; gap: 12px; padding: 0 4px 4px; font-weight: 700"><span>짧은 소개</span><span style="font-weight: 500; color: var(--sub)">{v.descFrom}</span></span>
                 <textarea rows="3" value={v.desc} onInput={v.typeDesc} style="box-sizing: border-box; width: 100%; min-height: 96px; padding: 13px 18px; border: 0; border-radius: 16px; background: var(--bg); color: inherit; font: 500 18px/1.65 var(--sans)"></textarea>
               </label>
+              {!v.alone && (<label style="display: block"><span style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 0 4px 4px; font-weight: 700"><span>검색용 제목</span><span style="font-weight: 500; color: var(--sub)">비워 두면 글 제목을 씁니다</span></span>
+                <input type="text" class="search-title" value={v.search} onInput={v.typeSearch} style="box-sizing: border-box; width: 100%; height: 54px; padding: 0 18px; border: 0; border-radius: 16px; background: var(--bg); color: inherit; font: 500 18px/1.65 var(--sans)" />
+              </label>)}
               <div><span style="display: block; padding: 0 4px 4px; font-weight: 700">대표 사진</span>
                 <div style="display: flex; flex-wrap: wrap; gap: 10px">
                   {v.covers.map((c, i) => <Fragment key={i}>

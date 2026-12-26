@@ -1,5 +1,6 @@
 ---
 title: "2025년 주요 보안 이슈"
+search: "2025년 주요 보안 이슈 12개 정리: SK텔레콤, YES24, 쿠팡"
 description: "2025년 주요 보안 이슈 12개를 뉴스 기사와 KISA Insight를 바탕으로 정리했습니다."
 date: "2026-01-03T12:00:00+09:00"
 category: "issue"

@@ -44,7 +44,7 @@ export async function allPosts() {
     const id = String(h.category ?? ''), cat = cats.find((c) => c.id === id) ?? cats.find((c) => !id && c) ?? other(id), tags = [].concat(h.keywords ?? []).map(String), { blocks, toc } = ready(fromMd(body)), image = String(h.image ?? '');
     // 고른 사진, 고른 우주먼지, 글의 첫 사진 순서로 씁니다. 모두 없으면 아래에서 우주먼지를 골라 줍니다.
     const pick = image.startsWith('dust:') ? image.slice(5) : '', dust = photo(pick) ? pick : '', own = picture(image)?.src || (dust ? '' : blocks.find((b) => b.type === 'img' && b.src)?.src ?? '');
-    return { slug, sum: sum(text), title: String(h.title), desc: String(h.description ?? ''), at, date: at.slice(0, 10).replaceAll('-', '.'), cat, tags, own, dust, blocks, toc, text: blocks.map((b) => bare(veil(words(b.type === 'secret' ? { title: b.title } : b)))).join(' ').replace(/\s+/g, ' ').trim() };
+    return { slug, sum: sum(text), title: String(h.title), search: String(h.search ?? '').trim(), desc: String(h.description ?? ''), at, date: at.slice(0, 10).replaceAll('-', '.'), cat, tags, own, dust, blocks, toc, text: blocks.map((b) => bare(veil(words(b.type === 'secret' ? { title: b.title } : b)))).join(' ').replace(/\s+/g, ' ').trim() };
   }).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.slug < b.slug ? 1 : -1)).reduceRight((done, p) => {
     // 먼저 쓴 글부터 고르므로, 새 글이 늘어도 예전 글의 사진은 바뀌지 않습니다.
     const dust = p.own ? '' : p.dust || autoPhoto(p.cat.look, p.slug, done.map((x) => x.dust)), shot = dust ? 'dust' : p.blocks.some((b) => [b.src, b.before, b.after, ...(b.pics ?? [])].includes(p.own)) ? '' : 'own';
